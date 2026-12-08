@@ -14,7 +14,7 @@
    COLOUR leaf green lead, sunshine for QT, sky for memory verse, red only for children to call
    TYPE Jua display + Gowun Dodum text
    LAYOUT finding and class bars first; trend strip; children to call; per-child ledger table */
-:root{color-scheme:light dark;--bg:light-dark(#fbfaf3,#0f1a13);--card:light-dark(#fff,#16261b);--ink:light-dark(#1d2a20,#e8f1e9);--soft:light-dark(#5d6b60,#a3b5a7);--line:light-dark(#dfe6d8,#2a3d2f);--leaf:light-dark(#2f8f4e,#5cc27c);--leaf2:light-dark(#e3f3e6,#1f3a27);--sun:#e0a21f;--sun2:light-dark(#fff1cf,#3b3115);--sky:light-dark(#2f6fb3,#7fb4ef);--warn:light-dark(#b3412e,#ff8a74)}
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf3,#0f1a13);--card:light-dark(#fff,#16261b);--ink:light-dark(#1d2a20,#e8f1e9);--soft:light-dark(#5d6b60,#a3b5a7);--line:light-dark(#dfe6d8,#2a3d2f);--leaf:light-dark(#2f8f4e,#5cc27c);--leaf2:light-dark(#e3f3e6,#1f3a27);--sun:#e0a21f;--sun2:light-dark(#fff1cf,#3b3115);--sky:light-dark(#2f6fb3,#7fb4ef);--coin:light-dark(#b07800,#f6c453);--warn:light-dark(#b3412e,#ff8a74)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -145,6 +145,16 @@ td.w{color:var(--warn);font-weight:700}
 .tools button{min-height:40px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:14px}
 @media(max-width:600px){table{font-size:13px}th,td{padding:7px 5px}}
 </style>
+<style>
+.rank{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.rk{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.rk i{font-style:normal;font-family:Jua,sans-serif;font-size:18px;color:var(--soft);width:1.6em;text-align:center;flex:none}
+.rk.top i{color:var(--coin)}
+.rk b{font-family:Jua,sans-serif;font-weight:400;font-size:18px;display:block;line-height:1.1}
+.rk span{font-size:12px;color:var(--soft)}
+.rk em{margin-left:auto;font-style:normal;font-family:Jua,sans-serif;font-size:22px;color:var(--coin);white-space:nowrap}
+</style>
+    <section><h2>달란트 누계 상위</h2><p class="hint" id="rankHint">출석·QT·말씀·암송·전도를 모두 더한 1년 누계입니다. 반을 고르면 그 반 순위만 봅니다.</p><div class="filters" id="rankF"></div><div class="rank" id="rank"></div></section>
     <section><h2>아이별 누계</h2><p class="hint">제목을 누르면 정렬됩니다. 출석률은 기록된 주일 수 기준입니다.</p>
       <div class="filters" id="filters"></div>
       <div class="scroll"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
@@ -156,10 +166,12 @@ td.w{color:var(--warn);font-weight:700}
 
 <script src="config.js"></script>
 <script src="roster.js"></script>
+<script src="talent.js"></script>
 <script src="api.js"></script>
 <script>
 {
-const R=window.ROSTER,A=window.API;
+const R=window.ROSTER,A=window.API,T=window.TALENT;
+const wk=x=>T.week(T.fromRow(x)),lvQ=x=>T.fromRow(x).qt,lvW=x=>T.fromRow(x).word;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
@@ -193,11 +205,12 @@ function weekStats(date){
   const w=rows.filter(x=>x["주일"]===date);const by={};
   classes.forEach(c=>by[c.id]={cls:c,rows:[]});
   w.forEach(x=>{(by[x["반"]]=by[x["반"]]||{cls:{id:x["반"],teacher:x["담임"]},rows:[]}).rows.push(x)});
-  let p=0,tot=0,q=0,m=0,sub=0;
+  let p=0,tot=0,q=0,m=0,sub=0,wd=0,tal=0;
   Object.values(by).forEach(b=>{b.p=b.rows.filter(x=>x["출석"]==="O").length;b.tot=b.rows.length?b.rows.filter(x=>!isAway(x["구분"])).length:R.students.filter(s=>s.cls===b.cls.id&&!isAway(s.kind)).length;
-    b.q=b.rows.filter(x=>x["QT3회"]==="O").length;b.m=b.rows.filter(x=>x["암송"]==="O").length;b.done=b.rows.length>0;
-    if(b.done){p+=b.p;tot+=b.tot;q+=b.q;m+=b.m;sub++}});
-  return {by,p,tot,q,m,sub,any:w.length>0};
+    b.q=b.rows.filter(x=>lvQ(x)>0).length;b.wd=b.rows.filter(x=>lvW(x)>0).length;b.m=b.rows.filter(x=>x["암송"]==="O").length;
+    b.tal=b.rows.reduce((a,x)=>a+wk(x),0)+friends.filter(f=>f.first===date&&f.bringerId&&b.rows.some(x=>x["학생ID"]===f.bringerId)).length*T.bring;b.done=b.rows.length>0;
+    if(b.done){p+=b.p;tot+=b.tot;q+=b.q;wd+=b.wd;m+=b.m;tal+=b.tal;sub++}});
+  return {by,p,tot,q,wd,m,tal,sub,any:w.length>0};
 }
 
 function render(){
@@ -211,13 +224,13 @@ function render(){
   const d=prev?w.p-prev.p:null;
   $("figs").innerHTML=
     '<div class="fig"><b>'+w.p+'</b><small>출석 / '+(w.tot||allTot)+'명</small>'+(d!==null&&w.any?'<div class="d '+(d>=0?"up":"down")+'">지난 기록 대비 '+(d>=0?"+":"")+d+'</div>':"")+'</div>'+
-    '<div class="fig"><b style="color:var(--sun)">'+w.q+'</b><small>QT 3회 이상</small><div class="d">출석의 '+pct(w.q,w.p)+'%</div></div>'+
-    '<div class="fig"><b style="color:var(--sky)">'+w.m+'</b><small>암송 통과</small><div class="d">'+(s.memory?"암송 확인 주일":"&nbsp;")+'</div></div>';
+    '<div class="fig"><b style="color:var(--coin)">'+w.tal+'</b><small>이번 주 달란트</small><div class="d">출석 1명당 '+(w.p?Math.round(w.tal/w.p*10)/10:0)+'</div></div>'+
+    '<div class="fig"><b style="color:var(--sun)">'+w.q+'</b><small>QT한 아이</small><div class="d">말씀 '+w.wd+'명'+(s.memory?' · 암송 '+w.m+'명':"")+'</div></div>';
   $("subline").textContent=w.sub+"개 반 저장 / "+classes.length+"개 반"+(w.sub<classes.length?" · 미제출 반은 오른쪽 표에 빨간 글씨로 표시됩니다.":"");
-  $("clsBox").innerHTML='<div class="cr h"><span>반</span><span>출석</span><span class="num">인원</span><span class="num">QT</span><span class="num">암송</span></div>'+
+  $("clsBox").innerHTML='<div class="cr h"><span>반</span><span>출석</span><span class="num">인원</span><span class="num">QT</span><span class="num">달란트</span></div>'+
     classes.map(c=>{const b=w.by[c.id];return '<div class="cr"><span class="nm">'+esc(c.id)+'<small>'+esc(c.teacher||"담임 필요")+'</small></span>'+
-      (b.done?'<span class="bar"><i style="width:'+pct(b.p,b.tot)+'%"></i></span><span class="num">'+b.p+'/'+b.tot+'</span><span class="num">'+b.q+'</span><span class="num">'+b.m+'</span>':'<span class="miss">미제출</span><span></span><span></span><span></span>')+'</div>'}).join("");
-  renderTrend();renderCare();renderNew();renderMemos(s.date);renderGoals();renderTable();
+      (b.done?'<span class="bar"><i style="width:'+pct(b.p,b.tot)+'%"></i></span><span class="num">'+b.p+'/'+b.tot+'</span><span class="num">'+b.q+'</span><span class="num" style="color:var(--coin)">'+b.tal+'</span>':'<span class="miss">미제출</span><span></span><span></span><span></span>')+'</div>'}).join("");
+  renderTrend();renderCare();renderNew();renderRank();renderMemos(s.date);renderGoals();renderTable();
   $("foot").textContent="기록 "+rows.length+"줄 · 마지막 저장 "+(rows.map(x=>x["저장시각"]).sort().pop()||"없음");
 }
 
@@ -236,7 +249,8 @@ function perKid(){
   rows.forEach(x=>{const id=x["학생ID"];if(!m[id])m[id]={id,name:x["이름"],cls:x["반"],kind:x["구분"],recs:[]};m[id].recs.push(x)});
   return Object.values(m).map(k=>{k.recs.sort((a,b)=>a["주일"]<b["주일"]?1:-1);
     const n=k.recs.length,p=k.recs.filter(x=>x["출석"]==="O").length;let streak=0;for(const x of k.recs){if(x["출석"]==="O")break;streak++}
-    return Object.assign(k,{n,p,rate:n?p/n:0,qt:k.recs.filter(x=>x["QT3회"]==="O").length,mem:k.recs.filter(x=>x["암송"]==="O").length,streak:isAway(k.kind)?0:streak,last:k.recs[0]?k.recs[0]["주일"]:""})});
+    const br=T.bringFor(k.id,friends);
+    return Object.assign(k,{n,p,rate:n?p/n:0,qt:k.recs.filter(x=>lvQ(x)>0).length,word:k.recs.filter(x=>lvW(x)>0).length,mem:k.recs.filter(x=>x["암송"]==="O").length,bring:br.brought,tal:k.recs.reduce((a,x)=>a+wk(x),0)+br.pts,streak:isAway(k.kind)?0:streak,last:k.recs[0]?k.recs[0]["주일"]:""})});
 }
 function renderCare(){
   const list=perKid().filter(k=>k.streak>=2).sort((a,b)=>b.streak-a.streak);
@@ -247,6 +261,14 @@ function renderNew(){
   $("newf").innerHTML=ks.length?ks.map(k=>{const since=k.recs.filter(x=>x["주일"]>=k.first),p=since.filter(x=>x["출석"]==="O").length;
     return '<div class="cc" style="border-color:'+(p>=4?"var(--leaf)":"var(--sun)")+'"><b>'+esc(k.name)+'</b> <span>'+esc(k.cls)+'반 · '+esc(k.kind)+(k.who?' · '+esc(k.who)+' 선생님 등록':"")+'</span><span>첫 주일 '+esc(String(k.first).slice(5).replace("-","/"))+' · 그 뒤 <em style="color:'+(p>=4?"var(--leaf)":"var(--ink)")+'">'+p+'회 출석</em>'+(p>=4?" · 정착 목표 달성":" / 4회")+'</span></div>'}).join(""):'<p class="empty">아직 출석부에서 등록한 새친구가 없습니다.</p>';
 }
+let rankF="전체";
+function renderRank(){
+  $("rankF").innerHTML=["전체"].concat(classes.map(c=>c.id)).map(o=>'<button data-f="'+esc(o)+'" aria-pressed="'+(o===rankF)+'">'+esc(o)+'</button>').join("");
+  const ks=perKid().filter(k=>k.tal>0&&(rankF==="전체"||k.cls===rankF)).sort((a,b)=>b.tal-a.tal||a.name.localeCompare(b.name,"ko")).slice(0,rankF==="전체"?12:30);
+  let prev=null,rk=0;
+  $("rank").innerHTML=ks.length?ks.map((k,i)=>{if(k.tal!==prev){rk=i+1;prev=k.tal}return '<div class="rk'+(rk<=3?" top":"")+'"><i>'+rk+'</i><div><b>'+esc(k.name)+'</b><span>'+esc(k.cls)+'반</span></div><em>'+k.tal+'</em></div>'}).join(""):'<p class="empty">아직 달란트 기록이 없습니다.</p>';
+}
+$("rankF").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;rankF=b.dataset.f;renderRank()});
 function renderMemos(date){
   const l=memos.filter(x=>x["주일"]===date).sort((a,b)=>a["반"]<b["반"]?-1:1);
   $("memos").innerHTML=l.length?l.map(x=>'<div class="mm"><b>'+esc(x["반"])+'</b>'+esc(x["메모"])+'<small>'+esc(x["입력한 선생님"]||"")+'</small></div>').join(""):'<p class="empty">이 주일에 남긴 메모가 없습니다.</p>';
@@ -254,29 +276,29 @@ function renderMemos(date){
 function renderGoals(){
   const ks=perKid().filter(k=>!isAway(k.kind)&&k.n>0);
   const weeks=[...new Set(rows.map(x=>x["주일"]))];
-  let qr=0,qn=0;weeks.forEach(d=>{const w=rows.filter(x=>x["주일"]===d&&x["출석"]==="O");if(w.length){qr+=w.filter(x=>x["QT3회"]==="O").length/w.length;qn++}});
+  let qr=0,qn=0;weeks.forEach(d=>{const w=rows.filter(x=>x["주일"]===d&&x["출석"]==="O");if(w.length){qr+=w.filter(x=>lvQ(x)>=2).length/w.length;qn++}});
   const qAvg=qn?Math.round(qr/qn*100):0;
   const mem15=ks.filter(k=>k.mem>=15).length;
   const nfAll=perKid().filter(k=>k.kind==="새친구"||k.first),nf4=nfAll.filter(k=>(k.first?k.recs.filter(x=>x["주일"]>=k.first&&x["출석"]==="O").length:k.p)>=4).length;
   const g=(title,val,goal,unit,note)=>'<div class="gl"><div class="t">'+title+'</div><b>'+val+unit+'</b> <span class="hint">목표 '+goal+unit+'</span><div class="mt"><i style="width:'+Math.min(100,goal?val/goal*100:0)+'%"></i></div><small>'+note+'</small></div>';
   $("goals").innerHTML=
-    g("주 3회 이상 QT 비율 (주일 평균)",qAvg,50,"%","출석한 아이 중 QT 3회에 체크된 비율의 주일별 평균")+
+    g("주 3회 이상 QT 비율 (주일 평균)",qAvg,50,"%","출석한 아이 중 QT 3-4일·5일+로 체크된 비율의 주일별 평균")+
     g("암송 15회 이상 통과한 아이",pct(mem15,ks.length),60,"%",mem15+"명 / "+ks.length+"명 · 통과 1회를 1구절로 셉니다")+
     g("새친구 4주 이상 출석",nfAll.length?pct(nf4,nfAll.length):0,80,"%",nfAll.length?nf4+"명 / 새친구 "+nfAll.length+"명":"명단에 새친구로 표시된 아이가 아직 없습니다");
 }
-const COLS=[["name","이름"],["cls","반"],["p","출석"],["rate","출석률"],["qt","QT 3회"],["mem","암송"],["streak","연속 결석"]];
+const COLS=[["name","이름"],["cls","반"],["tal","달란트"],["p","출석"],["rate","출석률"],["qt","QT 주"],["word","말씀 주"],["mem","암송"],["bring","전도"],["streak","연속 결석"]];
 function renderTable(){
   const opts=["전체"].concat(classes.map(c=>c.id));
   $("filters").innerHTML=opts.map(o=>'<button data-f="'+esc(o)+'" aria-pressed="'+(o===filt)+'">'+esc(o)+'</button>').join("");
   $("thead").innerHTML=COLS.map(([k,l])=>'<th data-k="'+k+'"'+(k===sortK?' aria-sort="'+(sortD>0?"ascending":"descending")+'"':"")+'>'+l+(k===sortK?(sortD>0?" ▲":" ▼"):"")+'</th>').join("");
   let ks=perKid().filter(k=>filt==="전체"||k.cls===filt);
   ks.sort((a,b)=>{if(!a.n!==!b.n)return a.n?-1:1;const x=a[sortK],y=b[sortK];return (typeof x==="string"?x.localeCompare(y,"ko"):x-y)*sortD||a.name.localeCompare(b.name,"ko")});
-  $("tbody").innerHTML=ks.map(k=>'<tr><td>'+esc(k.name)+(k.kind!=="재적"?' <small style="color:var(--soft)">'+esc(k.kind)+'</small>':"")+'</td><td>'+esc(k.cls)+'</td><td>'+k.p+'/'+k.n+'</td><td>'+(k.n?Math.round(k.rate*100)+"%":"–")+'</td><td>'+k.qt+'</td><td>'+k.mem+'</td><td'+(k.streak>=2?' class="w"':"")+'>'+(k.streak||"")+'</td></tr>').join("")||'<tr><td colspan="7">기록이 없습니다.</td></tr>';
+  $("tbody").innerHTML=ks.map(k=>'<tr><td>'+esc(k.name)+(k.kind!=="재적"?' <small style="color:var(--soft)">'+esc(k.kind)+'</small>':"")+'</td><td>'+esc(k.cls)+'</td><td style="color:var(--coin);font-weight:700">'+k.tal+'</td><td>'+k.p+'/'+k.n+'</td><td>'+(k.n?Math.round(k.rate*100)+"%":"–")+'</td><td>'+k.qt+'</td><td>'+k.word+'</td><td>'+k.mem+'</td><td>'+(k.bring||"")+'</td><td'+(k.streak>=2?' class="w"':"")+'>'+(k.streak||"")+'</td></tr>').join("")||'<tr><td colspan="10">기록이 없습니다.</td></tr>';
 }
 $("filters").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;filt=b.dataset.f;renderTable()});
 $("thead").addEventListener("click",e=>{const th=e.target.closest("th");if(!th)return;const k=th.dataset.k;if(k===sortK)sortD=-sortD;else{sortK=k;sortD=(k==="name"||k==="cls")?1:-1}renderTable()});
 $("copyCsv").onclick=async()=>{
-  const head=["저장시각","주일","주일이름","반","담임","학생ID","이름","구분","출석","QT3회","암송","입력한 선생님"];
+  const head=["저장시각","주일","주일이름","반","담임","학생ID","이름","구분","출석","QT","말씀읽기","암송","달란트","입력한 선생님"];
   const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const csv=[head.join(",")].concat(rows.map(r=>head.map(h=>q(r[h])).join(","))).join("\n");
   try{await navigator.clipboard.writeText(csv);$("copyNote").textContent=rows.length+"줄을 복사했습니다. 엑셀이나 시트에 붙여 넣으세요."}catch(e){$("copyNote").textContent="복사가 막혀 있습니다. 구글 시트에서 바로 내려받아 주세요."}

@@ -1,39 +1,39 @@
 /**
- * 유년부 출석부 — 구글 시트 저장용 Apps Script
- * 사용법은 README.md 2단계를 보세요.
+ * 유년부 출석부 — 구글 시트 저장용 Apps Script (달란트 버전)
  *
- * ① 아래 두 코드를 꼭 바꾸세요.
- *    TEACHER_CODE: 담임 선생님들께 알려 줄 코드 (출석 저장·불러오기)
- *    ADMIN_CODE  : 교역자만 아는 코드 (종합 화면)
+ * 교사·관리자 코드는 같은 프로젝트의 Settings.gs 파일에 둡니다.
+ * 그래서 앞으로 이 Code.gs를 새 버전으로 통째로 바꿔 붙여도 코드는 그대로 남습니다.
+ * 코드를 고친 뒤에는 '배포 → 배포 관리 → ✏️ → 버전: 새 버전 → 배포'를 해야 반영됩니다.
  */
-const TEACHER_CODE = '1004';
-const ADMIN_CODE = 'yunyeon2027';
+const SETTLE_WEEKS = 4;   // 정착 기준: 첫 주일부터 4번 출석 (talent.js의 settleWeeks와 같게)
 
 const SHEET_REC = '출석기록';
 const SHEET_MEMO = '반메모';
-const REC_HEAD = ['저장시각', '주일', '주일이름', '반', '담임', '학생ID', '이름', '구분', '출석', 'QT3회', '암송', '입력한 선생님'];
-const MEMO_HEAD = ['저장시각', '주일', '반', '메모', '입력한 선생님'];
 const SHEET_NEW = '새친구';
-// 구분 열을 '재적'으로 바꾸면 정착한 아이로, '삭제'로 바꾸면 출석부에서 빠집니다.
-const NEW_HEAD = ['등록시각', '학생ID', '이름', '반', '첫 주일', '구분', '입력한 선생님', '메모'];
+const REC_HEAD = ['저장시각', '주일', '주일이름', '반', '담임', '학생ID', '이름', '구분', '출석', 'QT', '말씀읽기', '암송', '달란트', '입력한 선생님'];
+const MEMO_HEAD = ['저장시각', '주일', '반', '메모', '입력한 선생님'];
+// 구분 열을 '재적'으로 바꾸면 정착(전도 달란트 +5), '삭제'로 바꾸면 출석부에서 빠집니다.
+const NEW_HEAD = ['등록시각', '학생ID', '이름', '반', '첫 주일', '구분', '데려온 친구ID', '데려온 친구', '입력한 선생님', '메모'];
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
-    if (p.action === 'ping') return out({ ok: true });
+    if (p.action === 'ping') return out({ ok: true, version: 2 });
     if (p.action === 'load') {
       if (!isTeacher(p.code)) return out({ ok: false, error: 'code' });
-      const rows = readAll(sheet(SHEET_REC, REC_HEAD)).filter(r => r['주일'] === p.date && r['반'] === p.cls);
+      const all = readAll(sheet(SHEET_REC, REC_HEAD));
+      const classRows = all.filter(r => r['반'] === p.cls);          // 이 반의 모든 주일 (누적 달란트 계산용)
       const memo = readAll(sheet(SHEET_MEMO, MEMO_HEAD)).filter(r => r['주일'] === p.date && r['반'] === p.cls)[0];
-      return out({ ok: true, rows: rows, memo: memo ? memo['메모'] : '' });
+      return out({ ok: true, rows: classRows.filter(r => r['주일'] === p.date), classRows: classRows, memo: memo ? memo['메모'] : '', friends: friends(all) });
     }
     if (p.action === 'friends') {
       if (!isTeacher(p.code)) return out({ ok: false, error: 'code' });
       return out({ ok: true, friends: friends() });
     }
     if (p.action === 'all') {
-      if (p.code !== ADMIN_CODE) return out({ ok: false, error: 'code' });
-      return out({ ok: true, rows: readAll(sheet(SHEET_REC, REC_HEAD)), memos: readAll(sheet(SHEET_MEMO, MEMO_HEAD)), friends: friends() });
+      if (p.code !== codes().admin) return out({ ok: false, error: 'code' });
+      const all = readAll(sheet(SHEET_REC, REC_HEAD));
+      return out({ ok: true, rows: all, memos: readAll(sheet(SHEET_MEMO, MEMO_HEAD)), friends: friends(all) });
     }
     return out({ ok: false, error: 'action' });
   } catch (err) {
@@ -49,14 +49,17 @@ function doPost(e) {
     if (d.action === 'addFriend') return addFriend(d, lock);
     if (!d.date || !d.cls || !Array.isArray(d.kids)) return out({ ok: false, error: 'data' });
     lock.waitLock(20000);
-    const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+    const now = stamp();
     const who = String(d.who || '').slice(0, 30);
+    const lab = (v, list) => list[Math.max(0, Math.min(3, Number(v) || 0))];
+    const QT = ['', '1-2일', '3-4일', '5일+'], WORD = ['', '1-2장', '3-4장', '5장+'];
 
     // 같은 주일·같은 반 기록은 지우고 새로 씁니다 (다시 저장해도 두 번 쌓이지 않음).
     replaceRows(sheet(SHEET_REC, REC_HEAD), d.date, d.cls, d.kids.map(k => [
       now, d.date, String(d.label || ''), d.cls, String(d.teacher || ''),
       String(k.id), String(k.name), String(k.kind || ''),
-      k.present ? 'O' : '', k.qt ? 'O' : '', k.memory ? 'O' : '', who
+      k.present ? 'O' : '', k.present ? lab(k.qt, QT) : '', k.present ? lab(k.word, WORD) : '',
+      k.present && k.memory ? 'O' : '', String(Number(k.talent) || 0), who
     ]), 1, 3);
     replaceRows(sheet(SHEET_MEMO, MEMO_HEAD), d.date, d.cls,
       String(d.memo || '').trim() ? [[now, d.date, d.cls, String(d.memo).slice(0, 2000), who]] : [], 1, 2);
@@ -69,10 +72,19 @@ function doPost(e) {
   }
 }
 
-function friends() {
-  return readAll(sheet(SHEET_NEW, NEW_HEAD)).filter(r => r['구분'] !== '삭제').map(r => ({
-    id: r['학생ID'], name: r['이름'], cls: r['반'], first: r['첫 주일'], kind: r['구분'] || '새친구', who: r['입력한 선생님'], at: r['등록시각']
-  }));
+/* 새친구 목록 + 정착 여부 (전도 달란트 계산용) */
+function friends(recs) {
+  recs = recs || readAll(sheet(SHEET_REC, REC_HEAD));
+  return readAll(sheet(SHEET_NEW, NEW_HEAD)).filter(r => r['구분'] !== '삭제').map(r => {
+    const id = r['학생ID'], first = r['첫 주일'];
+    const came = recs.filter(x => x['학생ID'] === id && x['출석'] === 'O' && (!first || x['주일'] >= first)).length;
+    return {
+      id: id, name: r['이름'], cls: r['반'], first: first, kind: r['구분'] || '새친구',
+      bringerId: r['데려온 친구ID'] || '', bringer: r['데려온 친구'] || '',
+      came: came, settled: r['구분'] === '재적' || came >= SETTLE_WEEKS,
+      who: r['입력한 선생님'], at: r['등록시각']
+    };
+  });
 }
 
 function addFriend(d, lock) {
@@ -82,14 +94,24 @@ function addFriend(d, lock) {
   lock.waitLock(20000);
   const sh = sheet(SHEET_NEW, NEW_HEAD);
   if (readAll(sh).some(r => r['학생ID'] === id)) return out({ ok: true, friends: friends(), dup: true });
-  const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
-  sh.getRange(sh.getLastRow() + 1, 1, 1, NEW_HEAD.length).setNumberFormat('@')
-    .setValues([[now, id, name, cls, String(f.first || ''), '새친구', String(d.who || '').slice(0, 30), String(f.note || '').slice(0, 300)]]);
+  const row = {
+    '등록시각': stamp(), '학생ID': id, '이름': name, '반': cls, '첫 주일': String(f.first || ''), '구분': '새친구',
+    '데려온 친구ID': String(f.bringerId || '').slice(0, 40), '데려온 친구': String(f.bringer || '').slice(0, 30),
+    '입력한 선생님': String(d.who || '').slice(0, 30), '메모': String(f.note || '').slice(0, 300)
+  };
+  sh.getRange(sh.getLastRow() + 1, 1, 1, NEW_HEAD.length).setNumberFormat('@').setValues([NEW_HEAD.map(h => row[h])]);
   return out({ ok: true, friends: friends() });
 }
 
-function isTeacher(code) { return code === TEACHER_CODE || code === ADMIN_CODE; }
+function codes() {
+  if (typeof TEACHER_CODE === 'undefined' || typeof ADMIN_CODE === 'undefined') throw new Error('Settings.gs에 TEACHER_CODE와 ADMIN_CODE를 적어 주세요.');
+  return { teacher: String(TEACHER_CODE), admin: String(ADMIN_CODE) };
+}
+function isTeacher(code) { const c = codes(); return code === c.teacher || code === c.admin; }
+function stamp() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm'); }
+function norm(x) { return x instanceof Date ? Utilities.formatDate(x, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(x); }
 
+/* 시트가 없으면 만들고, 머리글이 옛 버전이면 열 이름에 맞춰 새 순서로 옮깁니다. */
 function sheet(name, head) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(name);
@@ -98,7 +120,23 @@ function sheet(name, head) {
     sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
     sh.setFrozenRows(1);
     sh.getRange('A:Z').setNumberFormat('@');   // 날짜가 자동 변환되지 않도록 글자로 저장
+    return sh;
   }
+  const v = sh.getDataRange().getValues();
+  const old = v[0].map(String);
+  if (old.join('|') === head.join('|')) return sh;
+  const idx = head.map(h => old.indexOf(h));
+  const qtOld = old.indexOf('QT3회');
+  const rows = v.slice(1).filter(r => r.join('') !== '').map(r => head.map((h, i) => {
+    if (idx[i] >= 0) return norm(r[idx[i]]);
+    if (h === 'QT' && qtOld >= 0) return r[qtOld] === 'O' ? '3-4일' : '';
+    return '';
+  }));
+  sh.clearContents();
+  sh.getRange('A:Z').setNumberFormat('@');
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  if (rows.length) sh.getRange(2, 1, rows.length, head.length).setValues(rows);
   return sh;
 }
 
@@ -108,7 +146,7 @@ function readAll(sh) {
   const head = v[0];
   return v.slice(1).filter(r => r.join('') !== '').map(r => {
     const o = {};
-    head.forEach((h, i) => { o[h] = r[i] instanceof Date ? Utilities.formatDate(r[i], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[i]); });
+    head.forEach((h, i) => { o[h] = norm(r[i]); });
     return o;
   });
 }
@@ -116,13 +154,11 @@ function readAll(sh) {
 // dateCol, clsCol: 0부터 센 열 번호
 function replaceRows(sh, date, cls, newRows, dateCol, clsCol) {
   const v = sh.getDataRange().getValues();
-  const head = v[0];
-  const norm = x => x instanceof Date ? Utilities.formatDate(x, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(x);
-  const keep = v.slice(1).filter(r => r.join('') !== '' && !(norm(r[dateCol]) === date && String(r[clsCol]) === cls));
-  const all = keep.concat(newRows);
-  const width = head.length;
+  const width = v[0].length;
+  const keep = v.slice(1).filter(r => r.join('') !== '' && !(norm(r[dateCol]) === date && String(r[clsCol]) === cls)).map(r => r.map(norm));
+  const all = keep.concat(newRows.map(r => r.map(String)));
   if (v.length > 1) sh.getRange(2, 1, v.length - 1, width).clearContent();
-  if (all.length) sh.getRange(2, 1, all.length, width).setNumberFormat('@').setValues(all.map(r => r.map(norm)));
+  if (all.length) sh.getRange(2, 1, all.length, width).setNumberFormat('@').setValues(all);
 }
 
 function out(o) {
