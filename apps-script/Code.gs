@@ -13,6 +13,9 @@ const SHEET_REC = '출석기록';
 const SHEET_MEMO = '반메모';
 const REC_HEAD = ['저장시각', '주일', '주일이름', '반', '담임', '학생ID', '이름', '구분', '출석', 'QT3회', '암송', '입력한 선생님'];
 const MEMO_HEAD = ['저장시각', '주일', '반', '메모', '입력한 선생님'];
+const SHEET_NEW = '새친구';
+// 구분 열을 '재적'으로 바꾸면 정착한 아이로, '삭제'로 바꾸면 출석부에서 빠집니다.
+const NEW_HEAD = ['등록시각', '학생ID', '이름', '반', '첫 주일', '구분', '입력한 선생님', '메모'];
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
@@ -24,9 +27,13 @@ function doGet(e) {
       const memo = readAll(sheet(SHEET_MEMO, MEMO_HEAD)).filter(r => r['주일'] === p.date && r['반'] === p.cls)[0];
       return out({ ok: true, rows: rows, memo: memo ? memo['메모'] : '' });
     }
+    if (p.action === 'friends') {
+      if (!isTeacher(p.code)) return out({ ok: false, error: 'code' });
+      return out({ ok: true, friends: friends() });
+    }
     if (p.action === 'all') {
       if (p.code !== ADMIN_CODE) return out({ ok: false, error: 'code' });
-      return out({ ok: true, rows: readAll(sheet(SHEET_REC, REC_HEAD)), memos: readAll(sheet(SHEET_MEMO, MEMO_HEAD)) });
+      return out({ ok: true, rows: readAll(sheet(SHEET_REC, REC_HEAD)), memos: readAll(sheet(SHEET_MEMO, MEMO_HEAD)), friends: friends() });
     }
     return out({ ok: false, error: 'action' });
   } catch (err) {
@@ -39,6 +46,7 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
     if (!isTeacher(d.code)) return out({ ok: false, error: 'code' });
+    if (d.action === 'addFriend') return addFriend(d, lock);
     if (!d.date || !d.cls || !Array.isArray(d.kids)) return out({ ok: false, error: 'data' });
     lock.waitLock(20000);
     const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
@@ -59,6 +67,25 @@ function doPost(e) {
   } finally {
     try { lock.releaseLock(); } catch (x) {}
   }
+}
+
+function friends() {
+  return readAll(sheet(SHEET_NEW, NEW_HEAD)).filter(r => r['구분'] !== '삭제').map(r => ({
+    id: r['학생ID'], name: r['이름'], cls: r['반'], first: r['첫 주일'], kind: r['구분'] || '새친구', who: r['입력한 선생님'], at: r['등록시각']
+  }));
+}
+
+function addFriend(d, lock) {
+  const f = d.friend || {};
+  const id = String(f.id || '').slice(0, 40), name = String(f.name || '').trim().slice(0, 30), cls = String(f.cls || '').slice(0, 10);
+  if (!id || !name || !cls) return out({ ok: false, error: 'data' });
+  lock.waitLock(20000);
+  const sh = sheet(SHEET_NEW, NEW_HEAD);
+  if (readAll(sh).some(r => r['학생ID'] === id)) return out({ ok: true, friends: friends(), dup: true });
+  const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  sh.getRange(sh.getLastRow() + 1, 1, 1, NEW_HEAD.length).setNumberFormat('@')
+    .setValues([[now, id, name, cls, String(f.first || ''), '새친구', String(d.who || '').slice(0, 30), String(f.note || '').slice(0, 300)]]);
+  return out({ ok: true, friends: friends() });
 }
 
 function isTeacher(code) { return code === TEACHER_CODE || code === ADMIN_CODE; }

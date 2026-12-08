@@ -116,6 +116,7 @@ section{margin-top:28px}
 .mm small{color:var(--soft);font-size:12px;margin-left:6px}
 </style>
     <section><h2>연락이 필요한 아이</h2><p class="hint">가장 최근 기록부터 2주 이상 연속 결석한 아이입니다 (장기 결석·해외 거주 제외).</p><div class="care" id="care"></div></section>
+    <section><h2>새로 온 친구</h2><p class="hint">선생님들이 출석부에서 ＋ 새친구로 등록한 아이입니다. 정착하면 구글 시트 '새친구' 탭의 구분을 '재적'으로, 잘못 등록했으면 '삭제'로 바꾸세요.</p><div class="care" id="newf"></div></section>
     <section><h2>이번 주 반 메모</h2><div class="memos" id="memos"></div></section>
 
 <style>
@@ -164,7 +165,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const ls={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
 const pct=(a,b)=>b?Math.round(a/b*100):0;
 const isAway=k=>k==="장기 결석"||k==="해외 거주";
-let rows=[],memos=[],si=-1,filt="전체",sortK="rate",sortD=1,code=ls.get("adm.code")||"";
+let rows=[],memos=[],friends=[],si=-1,filt="전체",sortK="rate",sortD=1,code=ls.get("adm.code")||"";
 const suns=R.sundays,classes=R.classes,sunIdx={};suns.forEach((s,i)=>sunIdx[s.date]=i);
 if(A.sheetUrl&&/^https:\/\//.test(A.sheetUrl)){$("sheetLink").href=A.sheetUrl;$("sheetLink").hidden=false}
 
@@ -178,7 +179,7 @@ async function load(){
   msg("기록을 불러오는 중…");
   try{const r=await A.all(code);
     if(!r||!r.ok){if(r&&r.error==="code"){code="";ls.set("adm.code","");gate();msg("관리자 코드가 맞지 않습니다.",true);return}throw new Error(r&&r.error||"load")}
-    rows=r.rows||[];memos=r.memos||[];$("gate").hidden=true;$("report").hidden=false;
+    rows=r.rows||[];memos=r.memos||[];friends=(r.friends||[]).filter(f=>f.kind!=="삭제");$("gate").hidden=true;$("report").hidden=false;
     msg(A.demo?"<b>시험 모드</b> · 이 기기에서 저장한 기록만 보입니다. config.js에 구글 시트 주소를 넣으면 모든 선생님의 기록이 모입니다.":"");
     const recDates=[...new Set(rows.map(x=>x["주일"]))].filter(d=>d in sunIdx).sort();
     if(si<0){si=recDates.length?sunIdx[recDates[recDates.length-1]]:Math.max(0,suns.findIndex(s=>s.date>=today()))}
@@ -216,7 +217,7 @@ function render(){
   $("clsBox").innerHTML='<div class="cr h"><span>반</span><span>출석</span><span class="num">인원</span><span class="num">QT</span><span class="num">암송</span></div>'+
     classes.map(c=>{const b=w.by[c.id];return '<div class="cr"><span class="nm">'+esc(c.id)+'<small>'+esc(c.teacher||"담임 필요")+'</small></span>'+
       (b.done?'<span class="bar"><i style="width:'+pct(b.p,b.tot)+'%"></i></span><span class="num">'+b.p+'/'+b.tot+'</span><span class="num">'+b.q+'</span><span class="num">'+b.m+'</span>':'<span class="miss">미제출</span><span></span><span></span><span></span>')+'</div>'}).join("");
-  renderTrend();renderCare();renderMemos(s.date);renderGoals();renderTable();
+  renderTrend();renderCare();renderNew();renderMemos(s.date);renderGoals();renderTable();
   $("foot").textContent="기록 "+rows.length+"줄 · 마지막 저장 "+(rows.map(x=>x["저장시각"]).sort().pop()||"없음");
 }
 
@@ -231,6 +232,7 @@ $("trend").addEventListener("click",e=>{const b=e.target.closest(".tc");if(!b)re
 function perKid(){
   const m={};
   R.students.forEach(k=>m[k.id]={id:k.id,name:k.name,cls:k.cls,kind:k.kind,recs:[]});
+  friends.forEach(f=>{if(!m[f.id])m[f.id]={id:f.id,name:f.name,cls:f.cls,kind:f.kind||"새친구",first:f.first,who:f.who,recs:[]};else m[f.id].first=f.first});
   rows.forEach(x=>{const id=x["학생ID"];if(!m[id])m[id]={id,name:x["이름"],cls:x["반"],kind:x["구분"],recs:[]};m[id].recs.push(x)});
   return Object.values(m).map(k=>{k.recs.sort((a,b)=>a["주일"]<b["주일"]?1:-1);
     const n=k.recs.length,p=k.recs.filter(x=>x["출석"]==="O").length;let streak=0;for(const x of k.recs){if(x["출석"]==="O")break;streak++}
@@ -239,6 +241,11 @@ function perKid(){
 function renderCare(){
   const list=perKid().filter(k=>k.streak>=2).sort((a,b)=>b.streak-a.streak);
   $("care").innerHTML=list.length?list.map(k=>'<div class="cc"><b>'+esc(k.name)+'</b> <span>'+esc(k.cls)+'반 · '+esc((classes.find(c=>c.id===k.cls)||{}).teacher||"담임 필요")+'</span><span><em>'+k.streak+'주 연속 결석</em> · 마지막 기록 '+esc(k.last.slice(5).replace("-","/"))+'</span></div>').join(""):'<p class="empty">지금은 2주 이상 연속 결석한 아이가 없습니다.</p>';
+}
+function renderNew(){
+  const ks=perKid().filter(k=>k.first).sort((a,b)=>a.first<b.first?1:-1);
+  $("newf").innerHTML=ks.length?ks.map(k=>{const since=k.recs.filter(x=>x["주일"]>=k.first),p=since.filter(x=>x["출석"]==="O").length;
+    return '<div class="cc" style="border-color:'+(p>=4?"var(--leaf)":"var(--sun)")+'"><b>'+esc(k.name)+'</b> <span>'+esc(k.cls)+'반 · '+esc(k.kind)+(k.who?' · '+esc(k.who)+' 선생님 등록':"")+'</span><span>첫 주일 '+esc(String(k.first).slice(5).replace("-","/"))+' · 그 뒤 <em style="color:'+(p>=4?"var(--leaf)":"var(--ink)")+'">'+p+'회 출석</em>'+(p>=4?" · 정착 목표 달성":" / 4회")+'</span></div>'}).join(""):'<p class="empty">아직 출석부에서 등록한 새친구가 없습니다.</p>';
 }
 function renderMemos(date){
   const l=memos.filter(x=>x["주일"]===date).sort((a,b)=>a["반"]<b["반"]?-1:1);
@@ -250,7 +257,7 @@ function renderGoals(){
   let qr=0,qn=0;weeks.forEach(d=>{const w=rows.filter(x=>x["주일"]===d&&x["출석"]==="O");if(w.length){qr+=w.filter(x=>x["QT3회"]==="O").length/w.length;qn++}});
   const qAvg=qn?Math.round(qr/qn*100):0;
   const mem15=ks.filter(k=>k.mem>=15).length;
-  const nfAll=perKid().filter(k=>k.kind==="새친구"),nf4=nfAll.filter(k=>k.p>=4).length;
+  const nfAll=perKid().filter(k=>k.kind==="새친구"||k.first),nf4=nfAll.filter(k=>(k.first?k.recs.filter(x=>x["주일"]>=k.first&&x["출석"]==="O").length:k.p)>=4).length;
   const g=(title,val,goal,unit,note)=>'<div class="gl"><div class="t">'+title+'</div><b>'+val+unit+'</b> <span class="hint">목표 '+goal+unit+'</span><div class="mt"><i style="width:'+Math.min(100,goal?val/goal*100:0)+'%"></i></div><small>'+note+'</small></div>';
   $("goals").innerHTML=
     g("주 3회 이상 QT 비율 (주일 평균)",qAvg,50,"%","출석한 아이 중 QT 3회에 체크된 비율의 주일별 평균")+

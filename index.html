@@ -128,12 +128,34 @@ h1,h2{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
 .quick{display:flex;gap:8px;margin:14px 0 0;flex-wrap:wrap}
 .quick button{min-height:40px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:14px}
 .sub{margin:20px 0 8px;font-size:14px;color:var(--soft)}
+.quick .add{background:var(--sun2);border-color:var(--sun);font-weight:700;color:var(--ink)}
+.nf{margin-top:12px;background:var(--card);border:2px solid var(--sun);border-radius:18px;padding:14px}
+.nf h3{margin:0 0 10px;font-family:Jua,sans-serif;font-weight:400;font-size:20px}
+.nf label{display:block;font-size:13px;color:var(--soft);margin:8px 0 4px}
+.nf input,.nf select{width:100%;height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px}
+.nf .r2{display:grid;grid-template-columns:minmax(0,1fr) 7em;gap:8px}
+.nf .btns{display:flex;gap:8px;margin-top:12px}
+.nf .btns button{min-height:46px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:15px}
+.nf .btns .ok{flex:1;border:0;background:var(--leaf);color:#fff;font-family:Jua,sans-serif;font-size:18px}
+.nf .warn{margin:10px 0 0;font-size:13px;color:var(--warn)}
+.nf .note{margin:8px 0 0;font-size:12px;color:var(--soft)}
 .memo{margin-top:20px}
 .memo label{display:block;font-size:14px;color:var(--soft);margin-bottom:6px}
 .memo textarea{width:100%;min-height:84px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:12px;font-size:16px;resize:vertical}
 .foot{font-size:13px;color:var(--soft);margin:16px 0 0}
 </style>
-    <div class="quick"><button id="allIn">모두 출석</button><button id="clearAll">모두 지우기</button></div>
+    <div class="quick"><button id="allIn">모두 출석</button><button id="clearAll">모두 지우기</button><button class="add" id="addOpen">＋ 새친구</button></div>
+    <form class="nf" id="nf" hidden autocomplete="off">
+      <h3>새친구 등록</h3>
+      <div class="r2">
+        <div><label for="nfName">이름</label><input id="nfName" maxlength="30" placeholder="예: 홍길동"></div>
+        <div><label for="nfCls">반</label><select id="nfCls"></select></div>
+      </div>
+      <label for="nfNote">메모 (선택 · 학교, 데려온 친구 등)</label><input id="nfNote" maxlength="100" placeholder="예: 판교초 2학년, 이하온 친구">
+      <p class="warn" id="nfWarn" hidden></p>
+      <div class="btns"><button type="button" id="nfCancel">취소</button><button class="ok" id="nfOk">등록하고 출석 체크</button></div>
+      <p class="note" id="nfNoteLine"></p>
+    </form>
     <div class="cols"><span>출석 (이름을 누르세요)</span><span>QT 3회</span><span id="memHead">암송</span></div>
     <div class="list" id="list"></div>
     <p class="sub" id="awayHead" hidden>장기 결석·해외 거주 — 나왔을 때만 눌러 주세요</p>
@@ -171,11 +193,20 @@ const classes=R.classes,suns=R.sundays;
 let ci=0,si=0,st={},dirty=false,busy=false,seq=0,leaveKey=null,leaveT=null;
 let code=ls.get("att.code")||"";
 
-const t=today();si=suns.findIndex(s=>s.date>=t);if(si<0)si=suns.length-1;
+/* 기본 주일: 오늘이 주일이면 오늘, 평일이면 바로 지난 주일 (늦게 입력하는 경우 대비).
+   2027년 첫 주일 전이면 첫 주일, 연말이 지나면 마지막 주일. */
+function autoSun(){const d=today();let i=-1;suns.forEach((s,k)=>{if(s.date<=d)i=k});return i<0?0:i}
+let t=today();si=autoSun();
+document.addEventListener("visibilitychange",()=>{if(document.hidden)return;const n=today();if(n===t)return;t=n;if(!dirty&&!busy){si=autoSun();loadRec()}});
 ci=Math.max(0,classes.findIndex(c=>c.id===ls.get("att.class")));
 
-const kidsOf=c=>R.students.filter(s=>s.cls===c.id);
-function blank(){st={};kidsOf(classes[ci]).forEach(k=>st[k.id]={present:false,qt:false,memory:false})}
+let friends=ls.json("att.friends",[]);
+function allKids(){const ids=new Set(R.students.map(s=>s.id));const pf=Object.values(ls.json("att.pendingFriends",{}));
+  const ex=friends.concat(pf.filter(f=>!friends.some(x=>x.id===f.id))).filter(f=>!ids.has(f.id)&&f.kind!=="삭제").map(f=>({id:f.id,name:f.name,cls:f.cls,kind:f.kind||"새친구",first:f.first}));
+  return R.students.concat(ex)}
+const kidsOf=c=>allKids().filter(s=>s.cls===c.id).sort((a,b)=>(a.kind==="새친구")-(b.kind==="새친구")||a.name.localeCompare(b.name,"ko"));
+const S=id=>st[id]||(st[id]={present:false,qt:false,memory:false});
+function blank(){st={};kidsOf(classes[ci]).forEach(k=>S(k.id))}
 
 function renderChips(){
   $("chips").innerHTML=classes.map((c,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===ci)+'">'+esc(c.id)+'<small>'+esc(c.teacher?c.teacher+" 선생님":"담임 필요")+'</small></button>').join("");
@@ -208,14 +239,16 @@ function msg(h,err){$("msg").innerHTML=h?'<div class="msg'+(err?" err":"")+'">'+
 
 function pendingAll(){return ls.json("att.pending",{})}
 function setPending(p){ls.set("att.pending",JSON.stringify(p))}
-function showPending(){const p=pendingAll(),n=Object.keys(p).length;
+function showPending(){const p=pendingAll(),n=Object.keys(p).length+Object.keys(ls.json("att.pendingFriends",{})).length;
   if(!n){if(!A.demo)msg("");else msg("<b>시험 모드</b> · config.js에 구글 시트 주소를 넣기 전이라, 저장한 내용은 이 휴대폰에만 남습니다.");return}
   msg("<b>전송하지 못한 기록 "+n+"건</b>이 이 휴대폰에 있습니다.<br><button id='flushBtn'>지금 다시 보내기</button>",true);
   $("flushBtn").onclick=flush}
-async function flush(){const p=pendingAll();for(const k of Object.keys(p)){try{const r=await A.save(Object.assign({},p[k],{code}));if(r&&r.ok){delete p[k];setPending(p)}else if(r&&r.error==="code"){needCode();return}}catch(e){break}}showPending()}
+async function flush(){const pf=ls.json("att.pendingFriends",{});
+  for(const k of Object.keys(pf)){try{const r=await A.addFriend(code,pf[k].who,pf[k]);if(r&&r.ok){delete pf[k];ls.set("att.pendingFriends",JSON.stringify(pf));if(r.friends)setFriends(r.friends)}else if(r&&r.error==="code"){needCode();return}}catch(e){showPending();return}}
+  const p=pendingAll();for(const k of Object.keys(p)){try{const r=await A.save(Object.assign({},p[k],{code}));if(r&&r.ok){delete p[k];setPending(p)}else if(r&&r.error==="code"){needCode();return}}catch(e){break}}showPending()}
 
 function needCode(){$("gate").hidden=false;$("board").hidden=true;setState("교사 코드가 필요합니다.",true);ls.set("att.code","");code="";setTimeout(()=>$("codeIn").focus(),50)}
-$("gateForm").onsubmit=e=>{e.preventDefault();const v=$("codeIn").value.trim();if(!v)return;code=v;ls.set("att.code",v);$("gate").hidden=true;loadRec()};
+$("gateForm").onsubmit=e=>{e.preventDefault();const v=$("codeIn").value.trim();if(!v)return;code=v;ls.set("att.code",v);$("gate").hidden=true;loadRec().then(syncFriends)};
 
 async function loadRec(){
   const my=++seq,c=classes[ci],s=suns[si];renderSun();renderChips();
@@ -239,10 +272,10 @@ function guard(key){if(!dirty)return true;if(leaveKey===key){leaveKey=null;retur
 $("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||busy)return;const i=+b.dataset.i;if(i===ci||!guard("c"+i))return;ci=i;ls.set("att.class",classes[ci].id);loadRec()});
 $("prevSun").onclick=()=>mv(-1);$("nextSun").onclick=()=>mv(1);
 function mv(d){if(busy||!guard("s"+d))return;si=Math.max(0,Math.min(suns.length-1,si+d));loadRec()}
-function onList(e){const b=e.target.closest("button[data-a]");if(!b)return;const id=b.closest(".kid").dataset.id,s=st[id];if(!s)return;const a=b.dataset.a;
+function onList(e){const b=e.target.closest("button[data-a]");if(!b)return;const id=b.closest(".kid").dataset.id,s=S(id);const a=b.dataset.a;
   s[a]=!s[a];if(a==="present"&&!s.present){s.qt=false;s.memory=false}render();touch()}
 $("list").addEventListener("click",onList);$("away").addEventListener("click",onList);
-$("allIn").onclick=()=>{kidsOf(classes[ci]).filter(k=>!isAway(k)).forEach(k=>st[k.id].present=true);render();touch()};
+$("allIn").onclick=()=>{kidsOf(classes[ci]).filter(k=>!isAway(k)).forEach(k=>S(k.id).present=true);render();touch()};
 $("clearAll").onclick=()=>{blank();render();touch()};
 $("memo").addEventListener("input",touch);
 $("whoIn").addEventListener("change",()=>{const w=ls.json("att.who",{});w[classes[ci].id]=$("whoIn").value.trim();ls.set("att.who",JSON.stringify(w))});
@@ -250,7 +283,7 @@ $("whoIn").addEventListener("change",()=>{const w=ls.json("att.who",{});w[classe
 $("saveBtn").onclick=async()=>{
   if(busy)return;const c=classes[ci],s=suns[si];
   const p={date:s.date,label:s.label,cls:c.id,teacher:c.teacher,who:$("whoIn").value.trim(),memo:$("memo").value.trim(),
-    kids:kidsOf(c).map(k=>({id:k.id,name:k.name,kind:k.kind,present:!!st[k.id].present,qt:!!st[k.id].qt,memory:!!st[k.id].memory}))};
+    kids:kidsOf(c).map(k=>({id:k.id,name:k.name,kind:k.kind,present:!!S(k.id).present,qt:!!S(k.id).qt,memory:!!S(k.id).memory}))};
   busy=true;setState("저장하는 중…",true);
   try{const r=await A.save(Object.assign({},p,{code}));busy=false;
     if(r&&r.ok){const pd=pendingAll();delete pd[s.date+"|"+c.id];setPending(pd);dirty=false;showPending();
@@ -262,7 +295,35 @@ $("saveBtn").onclick=async()=>{
 };
 
 $("foot").textContent="QT는 지난 한 주 3회 이상 한 아이, 암송은 이번 주 통과한 아이에게 체크합니다. 결석한 아이는 QT·암송을 체크할 수 없습니다.";
-showPending();loadRec();if(!A.demo&&code)flush();
+function setFriends(l){if(!Array.isArray(l))return;friends=l;ls.set("att.friends",JSON.stringify(l))}
+async function syncFriends(){if(!A.demo&&!code)return;try{const r=await A.friends(code);if(r&&r.ok){setFriends(r.friends);if(!dirty){const keep=st;blank();Object.keys(keep).forEach(id=>{if(st[id])st[id]=keep[id]})}render()}}catch(e){}}
+
+/* 새친구 등록 */
+let nfConfirm="";
+function openNf(){$("nfCls").innerHTML=classes.map((c,i)=>'<option value="'+esc(c.id)+'"'+(i===ci?" selected":"")+'>'+esc(c.id)+'반</option>').join("");
+  $("nfName").value="";$("nfNote").value="";$("nfWarn").hidden=true;nfConfirm="";
+  $("nfNoteLine").textContent="첫 주일은 "+suns[si].label+"로 기록됩니다. 다른 선생님 출석부와 종합 화면에도 바로 나타납니다.";
+  $("nf").hidden=false;$("addOpen").hidden=true;setTimeout(()=>$("nfName").focus(),50)}
+function closeNf(){$("nf").hidden=true;$("addOpen").hidden=false}
+$("addOpen").onclick=openNf;$("nfCancel").onclick=closeNf;
+$("nf").onsubmit=async e=>{e.preventDefault();
+  const name=$("nfName").value.trim().replace(/\s+/g," "),cls=$("nfCls").value,note=$("nfNote").value.trim();
+  if(!name){$("nfWarn").textContent="이름을 넣어 주세요.";$("nfWarn").hidden=false;return}
+  const same=allKids().filter(k=>k.name===name);
+  if(same.length&&nfConfirm!==name+"|"+cls){nfConfirm=name+"|"+cls;$("nfWarn").textContent="이미 "+same.map(k=>k.cls+"반").join(", ")+"에 "+name+" 이름이 있습니다. 다른 아이가 맞으면 한 번 더 눌러 주세요.";$("nfWarn").hidden=false;return}
+  const f={id:"nf-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,cls,first:suns[si].date,note,who:$("whoIn").value.trim()};
+  $("nfOk").disabled=true;
+  try{const r=await A.addFriend(code,f.who,f);
+    if(r&&r.ok){setFriends(r.friends||friends.concat([Object.assign({kind:"새친구"},f)]))}
+    else if(r&&r.error==="code"){$("nfOk").disabled=false;needCode();return}
+    else throw new Error("add")}
+  catch(err){const pf=ls.json("att.pendingFriends",{});pf[f.id]=Object.assign({kind:"새친구"},f);ls.set("att.pendingFriends",JSON.stringify(pf));showPending()}
+  $("nfOk").disabled=false;closeNf();
+  if(cls!==classes[ci].id){const keepDirty=dirty;if(keepDirty){msg("<b>"+esc(name)+"</b>을(를) "+esc(cls)+"반에 등록했습니다. 그 반 출석은 해당 반에서 체크해 주세요.");render();return}ci=classes.findIndex(c=>c.id===cls);ls.set("att.class",cls);await loadRec()}
+  S(f.id).present=true;render();touch();
+  setState("<b>"+esc(name)+"</b> 새친구 등록 완료 · 출석으로 표시했습니다. <b>저장하기</b>를 눌러 주세요.",false)};
+
+showPending();loadRec();if(!A.demo&&code)flush();syncFriends();
 }
 </script>
 </body>

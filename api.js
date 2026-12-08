@@ -3,7 +3,7 @@ window.API = (function () {
   var C = window.APP_CONFIG || {};
   var URL_ = String(C.SCRIPT_URL || "").trim();
   var demo = !URL_;
-  var RK = "att.demo.rows", MK = "att.demo.memos";
+  var RK = "att.demo.rows", MK = "att.demo.memos", FK = "att.demo.friends";
   function lget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function lset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function stamp() { var d = new Date(), p = function (n) { return String(n).padStart(2, "0"); }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
@@ -41,8 +41,23 @@ window.API = (function () {
       if (!r.ok) throw new Error("net " + r.status);
       return r.json();
     },
+    friends: async function (code) {
+      if (demo) return { ok: true, friends: lget(FK, []) };
+      return get({ action: "friends", code: code });
+    },
+    addFriend: async function (code, who, f) {
+      if (demo) {
+        var l = lget(FK, []);
+        if (!l.some(function (x) { return x.id === f.id; })) l.push({ id: f.id, name: f.name, cls: f.cls, first: f.first || "", kind: "새친구", who: who || "", at: stamp() });
+        if (!lset(FK, l)) throw new Error("storage");
+        return { ok: true, friends: l };
+      }
+      var r = await fetch(URL_, { method: "POST", body: JSON.stringify({ action: "addFriend", code: code, who: who, friend: f }), redirect: "follow" });
+      if (!r.ok) throw new Error("net " + r.status);
+      return r.json();
+    },
     all: async function (code) {
-      if (demo) return { ok: true, rows: lget(RK, []), memos: lget(MK, []) };
+      if (demo) return { ok: true, rows: lget(RK, []), memos: lget(MK, []), friends: lget(FK, []) };
       return get({ action: "all", code: code });
     }
   };
