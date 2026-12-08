@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2f8f4e">
+<title>유년부 출석부</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, warm: the sticker attendance chart on a Sunday-school wall, tapped in two minutes
+   IDEA each child is a sprout in a pot; present = green sprout, QT and memory verse = two little stickers beside it
+   PICTURE the class list itself as rows of sprouts, with a big tally above
+   COLOUR leaf green dominant, cream-white ground, sunshine accent; night forest
+   TYPE Jua display + Gowun Dodum text
+   LAYOUT phone-first single column: sunday bar, class chips, tally, sprout rows, memo, sticky save bar */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf3,#0f1a13);--card:light-dark(#fff,#16261b);--ink:light-dark(#1d2a20,#e8f1e9);--soft:light-dark(#5d6b60,#a3b5a7);--line:light-dark(#dfe6d8,#2a3d2f);--leaf:light-dark(#2f8f4e,#5cc27c);--leaf2:light-dark(#e3f3e6,#1f3a27);--sun:#f6b93b;--sun2:light-dark(#fff1cf,#3b3115);--sky:light-dark(#2f6fb3,#7fb4ef);--sky2:light-dark(#e2eefb,#1a2c40);--warn:light-dark(#b3412e,#ff8a74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip;padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px))}
+h1,h2{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--leaf);color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) 0 16px}
+.top .row1{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.top h1{margin:0;font-size:30px;line-height:1.05}
+.top a{color:#fff;font-size:13px;opacity:.85}
+.top p{margin:2px 0 0;opacity:.9;font-size:14px}
+.sun{display:flex;align-items:center;gap:8px;margin-top:12px;background:rgba(255,255,255,.16);border-radius:16px;padding:6px}
+.sun button{width:44px;height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.2);color:#fff;font-size:22px;flex:none}
+.sun button:disabled{opacity:.35}
+.sun .lab{flex:1;text-align:center;line-height:1.25}
+.sun .lab b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:21px}
+.sun .lab small{font-size:13px;opacity:.92}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="row1"><h1>유년부 출석부</h1><a href="admin.html">종합 보기</a></div>
+    <p>2027 · 나를 좋다하시는 하나님</p>
+    <div class="sun">
+      <button id="prevSun" aria-label="이전 주일">‹</button>
+      <div class="lab"><b id="sunName">주일</b><small id="sunNote">&nbsp;</small></div>
+      <button id="nextSun" aria-label="다음 주일">›</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.chips{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 4px;max-width:720px;margin:0 auto;scrollbar-width:none}
+.chips button{flex:none;min-height:48px;padding:6px 14px;border-radius:24px;border:1.5px solid var(--line);background:var(--card);font-family:Jua,sans-serif;font-size:18px;line-height:1.05}
+.chips button small{display:block;font-family:"Gowun Dodum",sans-serif;font-size:12px;color:var(--soft)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips button[aria-pressed=true] small{color:inherit;opacity:.8}
+.msg{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:var(--sun2);font-size:14px}
+.msg.err{background:color-mix(in srgb,var(--warn) 15%,var(--bg))}
+.msg button{margin:8px 8px 0 0;min-height:40px;padding:0 14px;border-radius:10px;border:0;background:var(--ink);color:var(--bg)}
+.gate{margin-top:18px;background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:18px}
+.gate h2{margin:0 0 6px;font-size:22px}
+.gate p{margin:0 0 12px;color:var(--soft);font-size:14px}
+.gate form{display:flex;gap:8px}
+.gate input{flex:1;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:18px}
+.gate button{height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--leaf);color:#fff;font-family:Jua,sans-serif;font-size:18px}
+</style>
+<nav class="chips" id="chips" aria-label="반 선택"></nav>
+<main class="wrap">
+  <div id="msg"></div>
+  <section class="gate" id="gate" hidden>
+    <h2>교사 코드를 넣어 주세요</h2>
+    <p>교역자에게 받은 코드입니다. 이 휴대폰에서는 한 번만 넣으면 됩니다.</p>
+    <form id="gateForm"><input id="codeIn" inputmode="numeric" autocomplete="off" aria-label="교사 코드"><button>확인</button></form>
+  </section>
+
+<style>
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:16px 0 8px}
+.head h2{margin:0;font-size:26px;line-height:1.1}
+.head .who{font-size:13px;color:var(--soft);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.head .who input{width:7.5em;height:32px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card);font-size:16px}
+.tally{text-align:right;flex:none}
+.tally b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(38px,11vw,52px);line-height:1;color:var(--leaf)}
+.tally b span{font-size:.45em;color:var(--soft)}
+.tally small{font-size:13px;color:var(--soft)}
+.bar{height:10px;border-radius:5px;background:var(--leaf2);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--leaf);transition:width .3s}
+.mini{display:flex;gap:14px;margin:10px 0 4px;font-size:14px;color:var(--soft);flex-wrap:wrap}
+.mini b{color:var(--ink)}
+.mini .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:0}
+</style>
+  <section id="board" hidden>
+    <div class="head">
+      <div>
+        <h2 id="className">반</h2>
+        <div class="who">입력: <input id="whoIn" aria-label="입력한 선생님 이름"> 선생님</div>
+      </div>
+      <div class="tally"><b id="bigNum">0<span>/0</span></b><small>출석</small></div>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="mini" id="mini"></div>
+
+<style>
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 66px 66px;gap:8px;padding:12px 4px 4px;font-size:13px;color:var(--soft);text-align:center}
+.cols span:first-child{text-align:left}
+.list{display:grid;gap:8px}
+.kid{display:grid;grid-template-columns:minmax(0,1fr) 66px 66px;gap:8px;align-items:stretch}
+.att{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 12px;border-radius:18px;border:2px dashed var(--line);background:var(--card);text-align:left}
+.att svg{width:38px;height:38px;flex:none}
+.att .sp{fill:var(--line)}.att .pot{fill:color-mix(in srgb,var(--line) 60%,var(--soft))}
+.att .nm{font-family:Jua,sans-serif;font-size:20px;line-height:1.1;display:block}
+.att .st{font-size:12px;color:var(--soft)}
+.att .tag{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--sun);color:#3a2a00;margin-left:4px;vertical-align:2px;font-family:"Gowun Dodum",sans-serif}
+.kid.on .att{border:2px solid var(--leaf);background:var(--leaf2)}
+.kid.on .att .sp{fill:var(--leaf)}.kid.on .att .pot{fill:var(--sun)}
+.kid.on .att .st{color:var(--leaf);font-weight:700}
+.tg{border-radius:18px;border:1.5px solid var(--line);background:var(--card);font-size:13px;color:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
+.tg i{font-style:normal;font-size:20px;line-height:1}
+.tg:disabled{opacity:.3}
+.tg.qt[aria-pressed=true]{background:var(--sun2);border-color:var(--sun);color:var(--ink)}
+.tg.mem[aria-pressed=true]{background:var(--sky2);border-color:var(--sky);color:var(--ink)}
+.quick{display:flex;gap:8px;margin:14px 0 0;flex-wrap:wrap}
+.quick button{min-height:40px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:14px}
+.sub{margin:20px 0 8px;font-size:14px;color:var(--soft)}
+.memo{margin-top:20px}
+.memo label{display:block;font-size:14px;color:var(--soft);margin-bottom:6px}
+.memo textarea{width:100%;min-height:84px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:12px;font-size:16px;resize:vertical}
+.foot{font-size:13px;color:var(--soft);margin:16px 0 0}
+</style>
+    <div class="quick"><button id="allIn">모두 출석</button><button id="clearAll">모두 지우기</button></div>
+    <div class="cols"><span>출석 (이름을 누르세요)</span><span>QT 3회</span><span id="memHead">암송</span></div>
+    <div class="list" id="list"></div>
+    <p class="sub" id="awayHead" hidden>장기 결석·해외 거주 — 나왔을 때만 눌러 주세요</p>
+    <div class="list" id="away"></div>
+    <div class="memo">
+      <label for="memo">반 메모 (결석 사유, 심방 필요, 새친구 소식)</label>
+      <textarea id="memo" placeholder="예: 하온이 감기로 결석, 다음 주 전화 심방"></textarea>
+    </div>
+    <p class="foot" id="foot"></p>
+  </section>
+</main>
+
+<style>
+.save{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1.5px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));z-index:5}
+.save .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.save .s{flex:1;font-size:14px;color:var(--soft);line-height:1.3}
+.save .s b{color:var(--ink)}
+.save button{min-height:52px;padding:0 24px;border:0;border-radius:16px;background:var(--leaf);color:#fff;font-family:Jua,sans-serif;font-size:20px;flex:none}
+.save button:disabled{opacity:.45}
+</style>
+<div class="save"><div class="in"><div class="s" id="saveState">준비 중…</div><button id="saveBtn" disabled>저장하기</button></div></div>
+
+<script src="config.js"></script>
+<script src="roster.js"></script>
+<script src="api.js"></script>
+<script>
+{
+const R=window.ROSTER,A=window.API;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},json(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}};
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const isAway=k=>k.kind==="장기 결석"||k.kind==="해외 거주";
+const classes=R.classes,suns=R.sundays;
+let ci=0,si=0,st={},dirty=false,busy=false,seq=0,leaveKey=null,leaveT=null;
+let code=ls.get("att.code")||"";
+
+const t=today();si=suns.findIndex(s=>s.date>=t);if(si<0)si=suns.length-1;
+ci=Math.max(0,classes.findIndex(c=>c.id===ls.get("att.class")));
+
+const kidsOf=c=>R.students.filter(s=>s.cls===c.id);
+function blank(){st={};kidsOf(classes[ci]).forEach(k=>st[k.id]={present:false,qt:false,memory:false})}
+
+function renderChips(){
+  $("chips").innerHTML=classes.map((c,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===ci)+'">'+esc(c.id)+'<small>'+esc(c.teacher?c.teacher+" 선생님":"담임 필요")+'</small></button>').join("");
+  const b=$("chips").children[ci];if(b)b.scrollIntoView({block:"nearest",inline:"center"});
+}
+function renderSun(){const s=suns[si];$("sunName").textContent=s.label;
+  $("sunNote").textContent=(s.date===t?"오늘":s.date<t?"지난 주일":"다가오는 주일")+" · "+s.date.replace(/-/g,".")+(s.memory?" · 암송 확인 주일":"");
+  $("prevSun").disabled=si<=0;$("nextSun").disabled=si>=suns.length-1;
+  $("memHead").textContent=s.memory?"암송 ★":"암송"}
+
+const sprout='<svg viewBox="0 0 48 48" aria-hidden="true"><path class="sp" d="M24 22c-2-7-9-10-16-9 1 7 7 11 16 9z"/><path class="sp" d="M24 18c2-7 9-10 16-9-1 7-7 11-16 9z"/><rect class="sp" x="22.5" y="16" width="3" height="16" rx="1.5"/><path class="pot" d="M12 30h24l-3 14H15z"/></svg>';
+function row(k){const s=st[k.id]||{};const on=!!s.present;
+  return '<div class="kid'+(on?" on":"")+'" data-id="'+esc(k.id)+'"><button class="att" data-a="present" aria-pressed="'+on+'">'+sprout+'<span><span class="nm">'+esc(k.name)+(k.kind==="새친구"?'<span class="tag">새친구</span>':"")+'</span><span class="st">'+(on?"출석":"결석 · 눌러서 출석")+'</span></span></button>'+
+  '<button class="tg qt" data-a="qt" aria-pressed="'+!!s.qt+'" aria-label="'+esc(k.name)+' QT 3회"'+(on?"":" disabled")+'><i>'+(s.qt?"✔":"○")+'</i>QT</button>'+
+  '<button class="tg mem" data-a="memory" aria-pressed="'+!!s.memory+'" aria-label="'+esc(k.name)+' 암송"'+(on?"":" disabled")+'><i>'+(s.memory?"✔":"○")+'</i>암송</button></div>'}
+function render(){
+  const c=classes[ci],ks=kidsOf(c),main=ks.filter(k=>!isAway(k)),away=ks.filter(isAway);
+  $("className").textContent=c.id+"반";
+  $("list").innerHTML=main.map(row).join("")||'<p class="sub">이 반에 학생이 없습니다. roster.js에서 반을 확인해 주세요.</p>';
+  $("away").innerHTML=away.map(row).join("");$("awayHead").hidden=!away.length;
+  const n=ks.filter(k=>st[k.id]&&st[k.id].present).length;
+  $("bigNum").innerHTML=esc(n)+'<span>/'+esc(main.length)+'명</span>';
+  $("barFill").style.width=(main.length?Math.min(100,n/main.length*100):0)+"%";
+  const q=ks.filter(k=>st[k.id]&&st[k.id].qt).length,m=ks.filter(k=>st[k.id]&&st[k.id].memory).length,nf=ks.filter(k=>k.kind==="새친구"&&st[k.id]&&st[k.id].present).length;
+  $("mini").innerHTML='<span><i class="dot" style="background:var(--sun)"></i>QT 3회 <b>'+q+'</b>명</span><span><i class="dot" style="background:var(--sky)"></i>암송 <b>'+m+'</b>명</span>'+(nf?'<span>새친구 <b>'+nf+'</b>명</span>':"");
+}
+function setState(h,dis){$("saveState").innerHTML=h;$("saveBtn").disabled=!!dis||busy}
+function touch(){dirty=true;setState("<b>저장 전</b>입니다.",false)}
+function msg(h,err){$("msg").innerHTML=h?'<div class="msg'+(err?" err":"")+'">'+h+'</div>':""}
+
+function pendingAll(){return ls.json("att.pending",{})}
+function setPending(p){ls.set("att.pending",JSON.stringify(p))}
+function showPending(){const p=pendingAll(),n=Object.keys(p).length;
+  if(!n){if(!A.demo)msg("");else msg("<b>시험 모드</b> · config.js에 구글 시트 주소를 넣기 전이라, 저장한 내용은 이 휴대폰에만 남습니다.");return}
+  msg("<b>전송하지 못한 기록 "+n+"건</b>이 이 휴대폰에 있습니다.<br><button id='flushBtn'>지금 다시 보내기</button>",true);
+  $("flushBtn").onclick=flush}
+async function flush(){const p=pendingAll();for(const k of Object.keys(p)){try{const r=await A.save(Object.assign({},p[k],{code}));if(r&&r.ok){delete p[k];setPending(p)}else if(r&&r.error==="code"){needCode();return}}catch(e){break}}showPending()}
+
+function needCode(){$("gate").hidden=false;$("board").hidden=true;setState("교사 코드가 필요합니다.",true);ls.set("att.code","");code="";setTimeout(()=>$("codeIn").focus(),50)}
+$("gateForm").onsubmit=e=>{e.preventDefault();const v=$("codeIn").value.trim();if(!v)return;code=v;ls.set("att.code",v);$("gate").hidden=true;loadRec()};
+
+async function loadRec(){
+  const my=++seq,c=classes[ci],s=suns[si];renderSun();renderChips();
+  blank();dirty=false;$("memo").value="";
+  const w=ls.json("att.who",{});$("whoIn").value=w[c.id]||c.teacher||"";
+  if(!A.demo&&!code){needCode();return}
+  $("board").hidden=false;render();setState("기록 확인 중…",true);
+  try{
+    const r=await A.load(code,s.date,c.id);if(my!==seq)return;
+    if(!r||!r.ok){if(r&&r.error==="code"){needCode();msg("교사 코드가 맞지 않습니다. 다시 넣어 주세요.",true);return}throw new Error(r&&r.error||"load")}
+    const pend=pendingAll()[s.date+"|"+c.id];
+    if(pend){pend.kids.forEach(k=>{if(st[k.id])st[k.id]={present:!!k.present,qt:!!k.qt,memory:!!k.memory}});$("memo").value=pend.memo||"";render();dirty=true;setState("<b>전송 대기 중인 기록</b>을 불러왔습니다. 저장을 눌러 보내세요.",false);return}
+    if(r.rows&&r.rows.length){r.rows.forEach(x=>{if(st[x["학생ID"]])st[x["학생ID"]]={present:x["출석"]==="O",qt:x["QT3회"]==="O",memory:x["암송"]==="O"}});$("memo").value=r.memo||"";render();
+      const at=r.rows[0]["저장시각"]||"";setState("<b>저장된 기록</b>"+(at?" · "+esc(at):"")+"<br>고치면 다시 저장하세요.",false)}
+    else setState("아직 기록이 없습니다. 출석한 아이 이름을 눌러 주세요.",false);
+  }catch(e){if(my!==seq)return;setState("기록을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. 그래도 체크하고 저장하면 휴대폰에 보관했다가 다시 보냅니다.",false)}
+}
+
+function guard(key){if(!dirty)return true;if(leaveKey===key){leaveKey=null;return true}leaveKey=key;clearTimeout(leaveT);leaveT=setTimeout(()=>leaveKey=null,5000);
+  setState("<b>저장하지 않은 내용</b>이 있습니다. 같은 버튼을 한 번 더 누르면 저장하지 않고 이동합니다.",false);return false}
+$("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||busy)return;const i=+b.dataset.i;if(i===ci||!guard("c"+i))return;ci=i;ls.set("att.class",classes[ci].id);loadRec()});
+$("prevSun").onclick=()=>mv(-1);$("nextSun").onclick=()=>mv(1);
+function mv(d){if(busy||!guard("s"+d))return;si=Math.max(0,Math.min(suns.length-1,si+d));loadRec()}
+function onList(e){const b=e.target.closest("button[data-a]");if(!b)return;const id=b.closest(".kid").dataset.id,s=st[id];if(!s)return;const a=b.dataset.a;
+  s[a]=!s[a];if(a==="present"&&!s.present){s.qt=false;s.memory=false}render();touch()}
+$("list").addEventListener("click",onList);$("away").addEventListener("click",onList);
+$("allIn").onclick=()=>{kidsOf(classes[ci]).filter(k=>!isAway(k)).forEach(k=>st[k.id].present=true);render();touch()};
+$("clearAll").onclick=()=>{blank();render();touch()};
+$("memo").addEventListener("input",touch);
+$("whoIn").addEventListener("change",()=>{const w=ls.json("att.who",{});w[classes[ci].id]=$("whoIn").value.trim();ls.set("att.who",JSON.stringify(w))});
+
+$("saveBtn").onclick=async()=>{
+  if(busy)return;const c=classes[ci],s=suns[si];
+  const p={date:s.date,label:s.label,cls:c.id,teacher:c.teacher,who:$("whoIn").value.trim(),memo:$("memo").value.trim(),
+    kids:kidsOf(c).map(k=>({id:k.id,name:k.name,kind:k.kind,present:!!st[k.id].present,qt:!!st[k.id].qt,memory:!!st[k.id].memory}))};
+  busy=true;setState("저장하는 중…",true);
+  try{const r=await A.save(Object.assign({},p,{code}));busy=false;
+    if(r&&r.ok){const pd=pendingAll();delete pd[s.date+"|"+c.id];setPending(pd);dirty=false;showPending();
+      setState("<b>저장 완료</b> · "+esc(s.label)+" "+esc(c.id)+"반"+(r.at?" · "+esc(r.at.slice(11)):""),false)}
+    else if(r&&r.error==="code"){needCode();msg("교사 코드가 맞지 않습니다. 다시 넣어 주세요.",true)}
+    else throw new Error(r&&r.error||"save")}
+  catch(e){busy=false;const pd=pendingAll();pd[s.date+"|"+c.id]=p;setPending(pd);dirty=false;showPending();
+    setState("<b>인터넷 문제로 보내지 못했습니다.</b> 휴대폰에 보관했으니 연결되면 위의 '다시 보내기'를 눌러 주세요.",false)}
+};
+
+$("foot").textContent="QT는 지난 한 주 3회 이상 한 아이, 암송은 이번 주 통과한 아이에게 체크합니다. 결석한 아이는 QT·암송을 체크할 수 없습니다.";
+showPending();loadRec();if(!A.demo&&code)flush();
+}
+</script>
+</body>
+</html>

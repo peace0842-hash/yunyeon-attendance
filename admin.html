@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>유년부 출석 종합</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, for the pastor: a weekly report read on Sunday afternoon
+   IDEA the department's year-long attendance ledger, same sprout world as the teacher app
+   PICTURE the week's total as a big figure with class bars, then a year strip of weekly totals
+   COLOUR leaf green lead, sunshine for QT, sky for memory verse, red only for children to call
+   TYPE Jua display + Gowun Dodum text
+   LAYOUT finding and class bars first; trend strip; children to call; per-child ledger table */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf3,#0f1a13);--card:light-dark(#fff,#16261b);--ink:light-dark(#1d2a20,#e8f1e9);--soft:light-dark(#5d6b60,#a3b5a7);--line:light-dark(#dfe6d8,#2a3d2f);--leaf:light-dark(#2f8f4e,#5cc27c);--leaf2:light-dark(#e3f3e6,#1f3a27);--sun:#e0a21f;--sun2:light-dark(#fff1cf,#3b3115);--sky:light-dark(#2f6fb3,#7fb4ef);--warn:light-dark(#b3412e,#ff8a74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px))}
+h1,h2{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400;line-height:1.1}
+h2{font-size:22px;margin:0 0 4px}
+.hint{font-size:13px;color:var(--soft);margin:0 0 12px}
+section{margin-top:28px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--leaf);color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) 0 18px}
+.top .r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.top h1{margin:0;font-size:30px}
+.top a,.top button.lnk{color:#fff;font-size:14px;background:none;border:0;padding:0;text-decoration:underline;opacity:.9}
+.sun{display:flex;align-items:center;gap:8px;margin-top:12px;background:rgba(255,255,255,.16);border-radius:16px;padding:6px;max-width:460px}
+.sun button{width:44px;height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.2);color:#fff;font-size:22px;flex:none}
+.sun button:disabled{opacity:.35}
+.sun .lab{flex:1;text-align:center;line-height:1.25}
+.sun .lab b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:21px}
+.sun .lab small{font-size:13px;opacity:.92}
+.msg{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--sun2);font-size:14px}
+.msg.err{background:color-mix(in srgb,var(--warn) 15%,var(--bg))}
+.gate{margin-top:20px;background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:18px;max-width:460px}
+.gate form{display:flex;gap:8px;margin-top:10px}
+.gate input{flex:1;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:18px}
+.gate button{height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--leaf);color:#fff;font-family:Jua,sans-serif;font-size:18px}
+</style>
+<header class="top"><div class="wrap">
+  <div class="r"><h1>유년부 출석 종합</h1><span><a href="index.html">출석부로</a> · <a id="sheetLink" href="#" hidden target="_blank" rel="noopener">구글 시트 열기</a> <button class="lnk" id="reload">새로고침</button></span></div>
+  <div class="sun"><button id="prevSun" aria-label="이전 주일">‹</button><div class="lab"><b id="sunName">주일</b><small id="sunNote">&nbsp;</small></div><button id="nextSun" aria-label="다음 주일">›</button></div>
+</div></header>
+
+<main class="wrap">
+  <div id="msg"></div>
+  <div class="gate" id="gate" hidden>
+    <h2>관리자 코드</h2><p class="hint">Apps Script의 ADMIN_CODE에 적은 코드입니다.</p>
+    <form id="gateForm"><input id="codeIn" type="password" autocomplete="off" aria-label="관리자 코드"><button>열기</button></form>
+  </div>
+  <div id="report" hidden>
+
+<style>
+.first{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;margin-top:22px;align-items:start}
+.find h2{font-size:clamp(26px,4vw,36px);margin-bottom:10px;text-wrap:balance}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fig{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px}
+.fig b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(28px,6vw,40px);line-height:1;white-space:nowrap}
+.fig small{font-size:13px;color:var(--soft)}
+.fig .d{font-size:13px;white-space:nowrap}
+.up{color:var(--leaf)}.down{color:var(--warn)}
+.cls{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:8px 14px}
+.cr{display:grid;grid-template-columns:4.2em minmax(0,1fr) 4.4em 3.2em 3.2em;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.cr:last-child{border-bottom:0}
+.cr.h{color:var(--soft);font-size:12px;padding-top:4px}
+.cr .nm{font-family:Jua,sans-serif;font-size:18px;line-height:1.1}
+.cr .nm small{display:block;font-family:"Gowun Dodum",sans-serif;font-size:11px;color:var(--soft)}
+.cr .bar{height:14px;border-radius:7px;background:var(--leaf2);overflow:hidden}
+.cr .bar i{display:block;height:100%;background:var(--leaf)}
+.cr .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cr .miss{color:var(--warn);font-size:13px}
+@media(max-width:760px){.first{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.cr{grid-template-columns:3.6em minmax(0,1fr) 4em 2.6em 2.6em;gap:6px}}
+</style>
+    <div class="first">
+      <div class="find"><h2 id="headline">이번 주</h2><div class="figs" id="figs"></div><p class="hint" id="subline" style="margin-top:10px"></p></div>
+      <div class="cls" id="clsBox"></div>
+    </div>
+
+<style>
+.trend{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px;overflow-x:auto}
+.tcols{display:flex;align-items:flex-end;gap:6px;height:170px;min-width:max-content}
+.tc{width:26px;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;border:0;background:none;padding:0}
+.tc .v{font-size:11px;color:var(--soft);font-variant-numeric:tabular-nums}
+.tc .b{width:100%;border-radius:6px 6px 2px 2px;background:var(--leaf);min-height:2px}
+.tc .b.empty{background:var(--line)}
+.tc .l{font-size:11px;color:var(--soft);white-space:nowrap}
+.tc.sel .b{background:var(--sun)}
+.tc.sel .l{color:var(--ink);font-weight:700}
+</style>
+    <section><h2>주일별 출석 인원</h2><p class="hint">막대를 누르면 그 주일로 이동합니다. 회색은 기록이 없는 주일입니다.</p><div class="trend"><div class="tcols" id="trend"></div></div></section>
+
+<style>
+.care{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.cc{background:var(--card);border:1.5px solid color-mix(in srgb,var(--warn) 45%,var(--line));border-radius:16px;padding:12px}
+.cc b{font-family:Jua,sans-serif;font-weight:400;font-size:20px}
+.cc span{display:block;font-size:13px;color:var(--soft)}
+.cc em{font-style:normal;color:var(--warn);font-weight:700}
+.empty{color:var(--soft);font-size:14px}
+.memos{display:grid;gap:8px}
+.mm{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;font-size:15px}
+.mm b{font-family:Jua,sans-serif;font-weight:400;margin-right:6px}
+.mm small{color:var(--soft);font-size:12px;margin-left:6px}
+</style>
+    <section><h2>연락이 필요한 아이</h2><p class="hint">가장 최근 기록부터 2주 이상 연속 결석한 아이입니다 (장기 결석·해외 거주 제외).</p><div class="care" id="care"></div></section>
+    <section><h2>이번 주 반 메모</h2><div class="memos" id="memos"></div></section>
+
+<style>
+.goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:10px}
+.gl{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px}
+.gl b{font-family:Jua,sans-serif;font-weight:400;font-size:30px}
+.gl .t{font-size:14px}
+.gl .mt{height:10px;border-radius:5px;background:var(--leaf2);margin-top:8px;position:relative;overflow:hidden}
+.gl .mt i{display:block;height:100%;background:var(--leaf)}
+.gl small{display:block;font-size:12px;color:var(--soft);margin-top:6px}
+</style>
+    <section><h2>2027 교육 목표 점검</h2><p class="hint">지금까지 저장된 기록으로 계산합니다.</p><div class="goals" id="goals"></div></section>
+
+<style>
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{min-height:38px;padding:0 12px;border-radius:19px;border:1.5px solid var(--line);background:var(--card);font-size:14px}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;background:var(--card);border-radius:16px;overflow:hidden}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{font-size:12px;color:var(--soft);font-weight:400;cursor:pointer;user-select:none}
+th[aria-sort]{color:var(--ink);font-weight:700}
+td.w{color:var(--warn);font-weight:700}
+.tools{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.tools button{min-height:40px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 5px}}
+</style>
+    <section><h2>아이별 누계</h2><p class="hint">제목을 누르면 정렬됩니다. 출석률은 기록된 주일 수 기준입니다.</p>
+      <div class="filters" id="filters"></div>
+      <div class="scroll"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+      <div class="tools"><button id="copyCsv">전체 기록 CSV 복사</button><span class="hint" id="copyNote" style="margin:0"></span></div>
+    </section>
+    <p class="hint" style="margin:30px 0 40px" id="foot"></p>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="roster.js"></script>
+<script src="api.js"></script>
+<script>
+{
+const R=window.ROSTER,A=window.API;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const isAway=k=>k==="장기 결석"||k==="해외 거주";
+let rows=[],memos=[],si=-1,filt="전체",sortK="rate",sortD=1,code=ls.get("adm.code")||"";
+const suns=R.sundays,classes=R.classes,sunIdx={};suns.forEach((s,i)=>sunIdx[s.date]=i);
+if(A.sheetUrl&&/^https:\/\//.test(A.sheetUrl)){$("sheetLink").href=A.sheetUrl;$("sheetLink").hidden=false}
+
+function msg(h,err){$("msg").innerHTML=h?'<div class="msg'+(err?" err":"")+'">'+h+'</div>':""}
+function gate(){$("gate").hidden=false;$("report").hidden=true;setTimeout(()=>$("codeIn").focus(),50)}
+$("gateForm").onsubmit=e=>{e.preventDefault();code=$("codeIn").value.trim();if(!code)return;ls.set("adm.code",code);load()};
+$("reload").onclick=()=>load();
+
+async function load(){
+  if(!A.demo&&!code){gate();return}
+  msg("기록을 불러오는 중…");
+  try{const r=await A.all(code);
+    if(!r||!r.ok){if(r&&r.error==="code"){code="";ls.set("adm.code","");gate();msg("관리자 코드가 맞지 않습니다.",true);return}throw new Error(r&&r.error||"load")}
+    rows=r.rows||[];memos=r.memos||[];$("gate").hidden=true;$("report").hidden=false;
+    msg(A.demo?"<b>시험 모드</b> · 이 기기에서 저장한 기록만 보입니다. config.js에 구글 시트 주소를 넣으면 모든 선생님의 기록이 모입니다.":"");
+    const recDates=[...new Set(rows.map(x=>x["주일"]))].filter(d=>d in sunIdx).sort();
+    if(si<0){si=recDates.length?sunIdx[recDates[recDates.length-1]]:Math.max(0,suns.findIndex(s=>s.date>=today()))}
+    render();
+  }catch(e){msg("기록을 불러오지 못했습니다. 인터넷 연결이나 config.js의 주소를 확인해 주세요.",true)}
+}
+function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+$("prevSun").onclick=()=>{if(si>0){si--;render()}};$("nextSun").onclick=()=>{if(si<suns.length-1){si++;render()}};
+
+function weekStats(date){
+  const w=rows.filter(x=>x["주일"]===date);const by={};
+  classes.forEach(c=>by[c.id]={cls:c,rows:[]});
+  w.forEach(x=>{(by[x["반"]]=by[x["반"]]||{cls:{id:x["반"],teacher:x["담임"]},rows:[]}).rows.push(x)});
+  let p=0,tot=0,q=0,m=0,sub=0;
+  Object.values(by).forEach(b=>{b.p=b.rows.filter(x=>x["출석"]==="O").length;b.tot=b.rows.length?b.rows.filter(x=>!isAway(x["구분"])).length:R.students.filter(s=>s.cls===b.cls.id&&!isAway(s.kind)).length;
+    b.q=b.rows.filter(x=>x["QT3회"]==="O").length;b.m=b.rows.filter(x=>x["암송"]==="O").length;b.done=b.rows.length>0;
+    if(b.done){p+=b.p;tot+=b.tot;q+=b.q;m+=b.m;sub++}});
+  return {by,p,tot,q,m,sub,any:w.length>0};
+}
+
+function render(){
+  const s=suns[si];$("sunName").textContent=s.label;$("sunNote").textContent=s.date.replace(/-/g,".")+(s.memory?" · 암송 확인 주일":"");
+  $("prevSun").disabled=si<=0;$("nextSun").disabled=si>=suns.length-1;
+  const w=weekStats(s.date);
+  let prev=null;for(let i=si-1;i>=0;i--){const x=weekStats(suns[i].date);if(x.any){prev=x;break}}
+  const allTot=R.students.filter(k=>!isAway(k.kind)).length;
+  if(!w.any){$("headline").textContent=s.label+"에는 아직 저장된 기록이 없습니다";}
+  else $("headline").textContent=s.label+" 출석 "+w.p+"명, "+(w.sub===classes.length?"재적의 ":"저장한 "+w.sub+"개 반 기준 ")+pct(w.p,w.tot)+"%";
+  const d=prev?w.p-prev.p:null;
+  $("figs").innerHTML=
+    '<div class="fig"><b>'+w.p+'</b><small>출석 / '+(w.tot||allTot)+'명</small>'+(d!==null&&w.any?'<div class="d '+(d>=0?"up":"down")+'">지난 기록 대비 '+(d>=0?"+":"")+d+'</div>':"")+'</div>'+
+    '<div class="fig"><b style="color:var(--sun)">'+w.q+'</b><small>QT 3회 이상</small><div class="d">출석의 '+pct(w.q,w.p)+'%</div></div>'+
+    '<div class="fig"><b style="color:var(--sky)">'+w.m+'</b><small>암송 통과</small><div class="d">'+(s.memory?"암송 확인 주일":"&nbsp;")+'</div></div>';
+  $("subline").textContent=w.sub+"개 반 저장 / "+classes.length+"개 반"+(w.sub<classes.length?" · 미제출 반은 오른쪽 표에 빨간 글씨로 표시됩니다.":"");
+  $("clsBox").innerHTML='<div class="cr h"><span>반</span><span>출석</span><span class="num">인원</span><span class="num">QT</span><span class="num">암송</span></div>'+
+    classes.map(c=>{const b=w.by[c.id];return '<div class="cr"><span class="nm">'+esc(c.id)+'<small>'+esc(c.teacher||"담임 필요")+'</small></span>'+
+      (b.done?'<span class="bar"><i style="width:'+pct(b.p,b.tot)+'%"></i></span><span class="num">'+b.p+'/'+b.tot+'</span><span class="num">'+b.q+'</span><span class="num">'+b.m+'</span>':'<span class="miss">미제출</span><span></span><span></span><span></span>')+'</div>'}).join("");
+  renderTrend();renderCare();renderMemos(s.date);renderGoals();renderTable();
+  $("foot").textContent="기록 "+rows.length+"줄 · 마지막 저장 "+(rows.map(x=>x["저장시각"]).sort().pop()||"없음");
+}
+
+function renderTrend(){
+  const vals=suns.map(s=>{const w=rows.filter(x=>x["주일"]===s.date);return w.length?w.filter(x=>x["출석"]==="O").length:null});
+  const max=Math.max(1,...vals.filter(v=>v!==null));
+  $("trend").innerHTML=suns.map((s,i)=>{const v=vals[i];return '<button class="tc'+(i===si?" sel":"")+'" data-i="'+i+'" aria-label="'+esc(s.label)+'"><span class="v">'+(v===null?"":v)+'</span><span class="b'+(v===null?" empty":"")+'" style="height:'+(v===null?2:Math.max(4,v/max*120))+'px"></span><span class="l">'+esc(s.date.slice(5).replace("-","/"))+'</span></button>'}).join("");
+  const sel=$("trend").children[si];if(sel)sel.scrollIntoView({block:"nearest",inline:"center"});
+}
+$("trend").addEventListener("click",e=>{const b=e.target.closest(".tc");if(!b)return;si=+b.dataset.i;render()});
+
+function perKid(){
+  const m={};
+  R.students.forEach(k=>m[k.id]={id:k.id,name:k.name,cls:k.cls,kind:k.kind,recs:[]});
+  rows.forEach(x=>{const id=x["학생ID"];if(!m[id])m[id]={id,name:x["이름"],cls:x["반"],kind:x["구분"],recs:[]};m[id].recs.push(x)});
+  return Object.values(m).map(k=>{k.recs.sort((a,b)=>a["주일"]<b["주일"]?1:-1);
+    const n=k.recs.length,p=k.recs.filter(x=>x["출석"]==="O").length;let streak=0;for(const x of k.recs){if(x["출석"]==="O")break;streak++}
+    return Object.assign(k,{n,p,rate:n?p/n:0,qt:k.recs.filter(x=>x["QT3회"]==="O").length,mem:k.recs.filter(x=>x["암송"]==="O").length,streak:isAway(k.kind)?0:streak,last:k.recs[0]?k.recs[0]["주일"]:""})});
+}
+function renderCare(){
+  const list=perKid().filter(k=>k.streak>=2).sort((a,b)=>b.streak-a.streak);
+  $("care").innerHTML=list.length?list.map(k=>'<div class="cc"><b>'+esc(k.name)+'</b> <span>'+esc(k.cls)+'반 · '+esc((classes.find(c=>c.id===k.cls)||{}).teacher||"담임 필요")+'</span><span><em>'+k.streak+'주 연속 결석</em> · 마지막 기록 '+esc(k.last.slice(5).replace("-","/"))+'</span></div>').join(""):'<p class="empty">지금은 2주 이상 연속 결석한 아이가 없습니다.</p>';
+}
+function renderMemos(date){
+  const l=memos.filter(x=>x["주일"]===date).sort((a,b)=>a["반"]<b["반"]?-1:1);
+  $("memos").innerHTML=l.length?l.map(x=>'<div class="mm"><b>'+esc(x["반"])+'</b>'+esc(x["메모"])+'<small>'+esc(x["입력한 선생님"]||"")+'</small></div>').join(""):'<p class="empty">이 주일에 남긴 메모가 없습니다.</p>';
+}
+function renderGoals(){
+  const ks=perKid().filter(k=>!isAway(k.kind)&&k.n>0);
+  const weeks=[...new Set(rows.map(x=>x["주일"]))];
+  let qr=0,qn=0;weeks.forEach(d=>{const w=rows.filter(x=>x["주일"]===d&&x["출석"]==="O");if(w.length){qr+=w.filter(x=>x["QT3회"]==="O").length/w.length;qn++}});
+  const qAvg=qn?Math.round(qr/qn*100):0;
+  const mem15=ks.filter(k=>k.mem>=15).length;
+  const nfAll=perKid().filter(k=>k.kind==="새친구"),nf4=nfAll.filter(k=>k.p>=4).length;
+  const g=(title,val,goal,unit,note)=>'<div class="gl"><div class="t">'+title+'</div><b>'+val+unit+'</b> <span class="hint">목표 '+goal+unit+'</span><div class="mt"><i style="width:'+Math.min(100,goal?val/goal*100:0)+'%"></i></div><small>'+note+'</small></div>';
+  $("goals").innerHTML=
+    g("주 3회 이상 QT 비율 (주일 평균)",qAvg,50,"%","출석한 아이 중 QT 3회에 체크된 비율의 주일별 평균")+
+    g("암송 15회 이상 통과한 아이",pct(mem15,ks.length),60,"%",mem15+"명 / "+ks.length+"명 · 통과 1회를 1구절로 셉니다")+
+    g("새친구 4주 이상 출석",nfAll.length?pct(nf4,nfAll.length):0,80,"%",nfAll.length?nf4+"명 / 새친구 "+nfAll.length+"명":"명단에 새친구로 표시된 아이가 아직 없습니다");
+}
+const COLS=[["name","이름"],["cls","반"],["p","출석"],["rate","출석률"],["qt","QT 3회"],["mem","암송"],["streak","연속 결석"]];
+function renderTable(){
+  const opts=["전체"].concat(classes.map(c=>c.id));
+  $("filters").innerHTML=opts.map(o=>'<button data-f="'+esc(o)+'" aria-pressed="'+(o===filt)+'">'+esc(o)+'</button>').join("");
+  $("thead").innerHTML=COLS.map(([k,l])=>'<th data-k="'+k+'"'+(k===sortK?' aria-sort="'+(sortD>0?"ascending":"descending")+'"':"")+'>'+l+(k===sortK?(sortD>0?" ▲":" ▼"):"")+'</th>').join("");
+  let ks=perKid().filter(k=>filt==="전체"||k.cls===filt);
+  ks.sort((a,b)=>{if(!a.n!==!b.n)return a.n?-1:1;const x=a[sortK],y=b[sortK];return (typeof x==="string"?x.localeCompare(y,"ko"):x-y)*sortD||a.name.localeCompare(b.name,"ko")});
+  $("tbody").innerHTML=ks.map(k=>'<tr><td>'+esc(k.name)+(k.kind!=="재적"?' <small style="color:var(--soft)">'+esc(k.kind)+'</small>':"")+'</td><td>'+esc(k.cls)+'</td><td>'+k.p+'/'+k.n+'</td><td>'+(k.n?Math.round(k.rate*100)+"%":"–")+'</td><td>'+k.qt+'</td><td>'+k.mem+'</td><td'+(k.streak>=2?' class="w"':"")+'>'+(k.streak||"")+'</td></tr>').join("")||'<tr><td colspan="7">기록이 없습니다.</td></tr>';
+}
+$("filters").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;filt=b.dataset.f;renderTable()});
+$("thead").addEventListener("click",e=>{const th=e.target.closest("th");if(!th)return;const k=th.dataset.k;if(k===sortK)sortD=-sortD;else{sortK=k;sortD=(k==="name"||k==="cls")?1:-1}renderTable()});
+$("copyCsv").onclick=async()=>{
+  const head=["저장시각","주일","주일이름","반","담임","학생ID","이름","구분","출석","QT3회","암송","입력한 선생님"];
+  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const csv=[head.join(",")].concat(rows.map(r=>head.map(h=>q(r[h])).join(","))).join("\n");
+  try{await navigator.clipboard.writeText(csv);$("copyNote").textContent=rows.length+"줄을 복사했습니다. 엑셀이나 시트에 붙여 넣으세요."}catch(e){$("copyNote").textContent="복사가 막혀 있습니다. 구글 시트에서 바로 내려받아 주세요."}
+};
+sortK="rate";sortD=1;
+load();
+}
+</script>
+</body>
+</html>
