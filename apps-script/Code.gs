@@ -10,6 +10,11 @@ const SETTLE_WEEKS = 4;   // 정착 기준: 첫 주일부터 4번 출석 (talent
 const SHEET_REC = '출석기록';
 const SHEET_MEMO = '반메모';
 const SHEET_NEW = '새친구';
+const SHEET_MONTH = '월별집계';
+// 달란트 기준 (talent.js와 같게 맞춰 주세요)
+const PT = { attend: 2, qt: [0, 1, 2, 3], word: [0, 1, 2, 3], memory: 3, bring: 5, settle: 5 };
+const QT_L = ['', '1-2일', '3-4일', '5일+'], WORD_L = ['', '1-2장', '3-4장', '5장+'];
+const MONTH_HEAD = ['월', '반', '이름', '구분', '출석', '반 주일 수', '개근', 'QT 점수', '말씀 점수', '암송', '전도(명)', '달란트', '학생ID'];
 const REC_HEAD = ['저장시각', '주일', '주일이름', '반', '담임', '학생ID', '이름', '구분', '출석', 'QT', '말씀읽기', '암송', '달란트', '입력한 선생님'];
 const MEMO_HEAD = ['저장시각', '주일', '반', '메모', '입력한 선생님'];
 // 구분 열을 '재적'으로 바꾸면 정착(전도 달란트 +5), '삭제'로 바꾸면 출석부에서 빠집니다.
@@ -18,7 +23,7 @@ const NEW_HEAD = ['등록시각', '학생ID', '이름', '반', '첫 주일', '�
 function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
-    if (p.action === 'ping') return out({ ok: true, version: 2 });
+    if (p.action === 'ping') return out({ ok: true, version: 3 });
     if (p.action === 'load') {
       if (!isTeacher(p.code)) return out({ ok: false, error: 'code' });
       const all = readAll(sheet(SHEET_REC, REC_HEAD));
@@ -64,6 +69,7 @@ function doPost(e) {
     replaceRows(sheet(SHEET_MEMO, MEMO_HEAD), d.date, d.cls,
       String(d.memo || '').trim() ? [[now, d.date, d.cls, String(d.memo).slice(0, 2000), who]] : [], 1, 2);
 
+    try { rebuildMonthly(); } catch (x) {}
     return out({ ok: true, saved: d.kids.length, at: now });
   } catch (err) {
     return out({ ok: false, error: String(err) });
@@ -77,11 +83,13 @@ function friends(recs) {
   recs = recs || readAll(sheet(SHEET_REC, REC_HEAD));
   return readAll(sheet(SHEET_NEW, NEW_HEAD)).filter(r => r['구분'] !== '삭제').map(r => {
     const id = r['학생ID'], first = r['첫 주일'];
-    const came = recs.filter(x => x['학생ID'] === id && x['출석'] === 'O' && (!first || x['주일'] >= first)).length;
+    const days = recs.filter(x => x['학생ID'] === id && x['출석'] === 'O' && (!first || x['주일'] >= first)).map(x => x['주일']).sort();
+    const came = days.length;
     return {
       id: id, name: r['이름'], cls: r['반'], first: first, kind: r['구분'] || '새친구',
       bringerId: r['데려온 친구ID'] || '', bringer: r['데려온 친구'] || '',
       came: came, settled: r['구분'] === '재적' || came >= SETTLE_WEEKS,
+      settledOn: came >= SETTLE_WEEKS ? days[SETTLE_WEEKS - 1] : '',   // 정착한 주일 (월별 전도 달란트용)
       who: r['입력한 선생님'], at: r['등록시각']
     };
   });
@@ -100,7 +108,53 @@ function addFriend(d, lock) {
     '입력한 선생님': String(d.who || '').slice(0, 30), '메모': String(f.note || '').slice(0, 300)
   };
   sh.getRange(sh.getLastRow() + 1, 1, 1, NEW_HEAD.length).setNumberFormat('@').setValues([NEW_HEAD.map(h => row[h])]);
+  try { rebuildMonthly(); } catch (x) {}
   return out({ ok: true, friends: friends() });
+}
+
+/* 월별집계 탭: 월·아이별 출석·QT·말씀·암송·전도·달란트 (저장할 때마다 다시 계산) */
+function rebuildMonthly() {
+  const recs = readAll(sheet(SHEET_REC, REC_HEAD));
+  const fr = friends(recs);
+  const m = {}, sundays = {};
+  const key = (ym, id) => ym + '|' + id;
+  const get = (ym, id, cls, name, kind) => m[key(ym, id)] || (m[key(ym, id)] = { ym, id, cls, name, kind, att: 0, qt: 0, word: 0, mem: 0, bring: 0, tal: 0 });
+  recs.forEach(r => {
+    const ym = String(r['주일']).slice(0, 7); if (!ym) return;
+    (sundays[ym + '|' + r['반']] = sundays[ym + '|' + r['반']] || {})[r['주일']] = 1;
+    const k = get(ym, r['학생ID'], r['반'], r['이름'], r['구분']);
+    if (r['출석'] !== 'O') return;
+    const q = PT.qt[Math.max(0, QT_L.indexOf(r['QT']))] || 0, w = PT.word[Math.max(0, WORD_L.indexOf(r['말씀읽기']))] || 0;
+    k.att++; k.qt += q; k.word += w; if (r['암송'] === 'O') k.mem++;
+    k.tal += PT.attend + q + w + (r['암송'] === 'O' ? PT.memory : 0);
+  });
+  const who = {}; recs.forEach(r => { who[r['학생ID']] = r; });
+  fr.forEach(f => {
+    if (!f.bringerId) return;
+    const b = who[f.bringerId] || { '반': '', '이름': f.bringer, '구분': '' };
+    if (f.first) { const k = get(f.first.slice(0, 7), f.bringerId, b['반'], b['이름'], b['구분']); k.bring++; k.tal += PT.bring; }
+    if (f.settledOn) { const k = get(f.settledOn.slice(0, 7), f.bringerId, b['반'], b['이름'], b['구분']); k.tal += PT.settle; }
+  });
+  const rows = Object.values(m).sort((a, b) => a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : a.cls < b.cls ? -1 : a.cls > b.cls ? 1 : a.name < b.name ? -1 : 1).map(k => {
+    const n = Object.keys(sundays[k.ym + '|' + k.cls] || {}).length;
+    return [Number(k.ym.slice(5)) + '월', k.cls, k.name, k.kind, k.att, n, n && k.att >= n ? 'O' : '', k.qt, k.word, k.mem, k.bring, k.tal, k.id];
+  });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET_MONTH);
+  if (!sh) sh = ss.insertSheet(SHEET_MONTH);
+  if (sh.getFilter()) sh.getFilter().remove();
+  sh.clearContents();
+  sh.getRange(1, 1, 1, MONTH_HEAD.length).setValues([MONTH_HEAD]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  if (rows.length) {
+    sh.getRange(2, 1, rows.length, MONTH_HEAD.length).setValues(rows);
+    sh.getRange(1, 1, rows.length + 1, MONTH_HEAD.length).createFilter();   // 머리글 ▼로 월·반 고르기, 달란트 정렬
+  }
+}
+
+/* 시트 메뉴: 출석부 → 월별 집계 새로 만들기 */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('출석부').addItem('월별 집계 새로 만들기', 'rebuildMonthly').addToUi();
 }
 
 function codes() {

@@ -16,8 +16,9 @@ window.API = (function () {
   function demoFriends(rows) {
     var sw = (window.TALENT && window.TALENT.settleWeeks) || 4;
     return lget(FK, []).filter(function (f) { return f.kind !== "삭제"; }).map(function (f) {
-      var came = rows.filter(function (x) { return x["학생ID"] === f.id && x["출석"] === "O" && (!f.first || x["주일"] >= f.first); }).length;
-      return Object.assign({}, f, { came: came, settled: f.kind === "재적" || came >= sw });
+      var days = rows.filter(function (x) { return x["학생ID"] === f.id && x["출석"] === "O" && (!f.first || x["주일"] >= f.first); }).map(function (x) { return x["주일"]; }).sort();
+      var came = days.length;
+      return Object.assign({}, f, { came: came, settled: f.kind === "재적" || came >= sw, settledOn: came >= sw ? days[sw - 1] : "" });
     });
   }
   function rowsFrom(p, at) {

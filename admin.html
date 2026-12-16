@@ -154,6 +154,32 @@ td.w{color:var(--warn);font-weight:700}
 .rk span{font-size:12px;color:var(--soft)}
 .rk em{margin-left:auto;font-style:normal;font-family:Jua,sans-serif;font-size:22px;color:var(--coin);white-space:nowrap}
 </style>
+<style>
+.mon{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}
+.mon button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);font-family:Jua,sans-serif;font-size:16px}
+.mon button[aria-pressed=true]{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+.mon button:disabled{opacity:.35}
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:14px}
+.aw{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px}
+.aw h3{margin:0 0 2px;font-family:Jua,sans-serif;font-weight:400;font-size:19px;display:flex;justify-content:space-between;gap:8px}
+.aw h3 small{font-family:"Gowun Dodum",sans-serif;font-size:12px;color:var(--soft);font-weight:400;align-self:center}
+.aw ol{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px}
+.aw li{display:flex;align-items:baseline;gap:8px;font-size:15px}
+.aw li i{font-style:normal;width:1.4em;text-align:center;font-family:Jua,sans-serif;color:var(--coin);flex:none}
+.aw li span{color:var(--soft);font-size:12px}
+.aw li em{margin-left:auto;font-style:normal;font-family:Jua,sans-serif;white-space:nowrap}
+.aw .names{font-size:15px;line-height:1.7}
+.aw .names span{white-space:nowrap}
+.aw .none{font-size:13px;color:var(--soft)}
+.aw.k{border-color:var(--leaf)}.aw.t{border-color:var(--coin)}
+</style>
+    <section id="monthly"><h2>월별 집계 · 시상</h2><p class="hint" id="monHint">달을 고르면 그 달 기록만 모아 봅니다. 개근은 그 달 우리 반이 저장한 주일에 모두 나온 아이입니다. 같은 점수는 같은 순위로 함께 올립니다.</p>
+      <div class="mon" id="mon"></div>
+      <div class="awards" id="awards"></div>
+      <div class="filters" id="monF"></div>
+      <div class="scroll"><table><thead><tr id="mhead"></tr></thead><tbody id="mbody"></tbody></table></div>
+      <div class="tools"><button id="monCsv">이 달 집계 CSV 복사</button><span class="hint" id="monNote" style="margin:0"></span></div>
+    </section>
     <section><h2>달란트 누계 상위</h2><p class="hint" id="rankHint">출석·QT·말씀·암송·전도를 모두 더한 1년 누계입니다. 반을 고르면 그 반 순위만 봅니다.</p><div class="filters" id="rankF"></div><div class="rank" id="rank"></div></section>
     <section><h2>아이별 누계</h2><p class="hint">제목을 누르면 정렬됩니다. 출석률은 기록된 주일 수 기준입니다.</p>
       <div class="filters" id="filters"></div>
@@ -230,7 +256,7 @@ function render(){
   $("clsBox").innerHTML='<div class="cr h"><span>반</span><span>출석</span><span class="num">인원</span><span class="num">QT</span><span class="num">달란트</span></div>'+
     classes.map(c=>{const b=w.by[c.id];return '<div class="cr"><span class="nm">'+esc(c.id)+'<small>'+esc(c.teacher||"담임 필요")+'</small></span>'+
       (b.done?'<span class="bar"><i style="width:'+pct(b.p,b.tot)+'%"></i></span><span class="num">'+b.p+'/'+b.tot+'</span><span class="num">'+b.q+'</span><span class="num" style="color:var(--coin)">'+b.tal+'</span>':'<span class="miss">미제출</span><span></span><span></span><span></span>')+'</div>'}).join("");
-  renderTrend();renderCare();renderNew();renderRank();renderMemos(s.date);renderGoals();renderTable();
+  renderTrend();renderCare();renderNew();renderMonth();renderRank();renderMemos(s.date);renderGoals();renderTable();
   $("foot").textContent="기록 "+rows.length+"줄 · 마지막 저장 "+(rows.map(x=>x["저장시각"]).sort().pop()||"없음");
 }
 
@@ -261,6 +287,57 @@ function renderNew(){
   $("newf").innerHTML=ks.length?ks.map(k=>{const since=k.recs.filter(x=>x["주일"]>=k.first),p=since.filter(x=>x["출석"]==="O").length;
     return '<div class="cc" style="border-color:'+(p>=4?"var(--leaf)":"var(--sun)")+'"><b>'+esc(k.name)+'</b> <span>'+esc(k.cls)+'반 · '+esc(k.kind)+(k.who?' · '+esc(k.who)+' 선생님 등록':"")+'</span><span>첫 주일 '+esc(String(k.first).slice(5).replace("-","/"))+' · 그 뒤 <em style="color:'+(p>=4?"var(--leaf)":"var(--ink)")+'">'+p+'회 출석</em>'+(p>=4?" · 정착 목표 달성":" / 4회")+'</span></div>'}).join(""):'<p class="empty">아직 출석부에서 등록한 새친구가 없습니다.</p>';
 }
+/* ── 월별 집계 ── */
+let monSel="",monF="전체",mSortK="tal",mSortD=-1;
+function monthData(ym){
+  const m={},sund={};
+  const base=id=>{const st=R.students.find(s=>s.id===id)||friends.find(f=>f.id===id)||{};return st};
+  const get=(id,cls,name,kind)=>m[id]||(m[id]={id,cls,name,kind,att:0,qt:0,qtw:0,word:0,wdw:0,mem:0,bring:0,settle:0,tal:0,weeks:0});
+  rows.forEach(x=>{const d=x["주일"]||"";if(d.slice(0,7)!==ym)return;
+    (sund[x["반"]]=sund[x["반"]]||new Set()).add(d);
+    const k=get(x["학생ID"],x["반"],x["이름"],x["구분"]);if(x["출석"]!=="O")return;
+    const r=T.fromRow(x),q=T.qt.pts[r.qt]||0,w=T.word.pts[r.word]||0;
+    k.att++;k.qt+=q;if(q)k.qtw++;k.word+=w;if(w)k.wdw++;if(r.memory)k.mem++;k.tal+=T.week(r)});
+  const last={};rows.forEach(x=>{last[x["학생ID"]]=x});
+  friends.forEach(f=>{if(!f.bringerId)return;const b=last[f.bringerId]||base(f.bringerId);
+    const mk=()=>get(f.bringerId,b["반"]||b.cls||"",b["이름"]||b.name||f.bringer,b["구분"]||b.kind||"");
+    if(String(f.first||"").slice(0,7)===ym){const k=mk();k.bring++;k.tal+=T.bring}
+    if(String(f.settledOn||"").slice(0,7)===ym){const k=mk();k.settle++;k.tal+=T.settle}});
+  Object.values(m).forEach(k=>{k.weeks=(sund[k.cls]||new Set()).size;k.full=k.weeks>0&&k.att>=k.weeks&&!isAway(k.kind)});
+  return {kids:Object.values(m),sund};
+}
+function months(){return [...new Set(rows.map(x=>String(x["주일"]||"").slice(0,7)).filter(Boolean))].sort()}
+function topN(list,key,n){const l=list.filter(k=>k[key]>0).sort((a,b)=>b[key]-a[key]||a.name.localeCompare(b.name,"ko"));if(!l.length)return [];const cut=(l[Math.min(n,l.length)-1]||{})[key];return l.filter(k=>k[key]>=cut).map(k=>Object.assign({rk:1+l.filter(o=>o[key]>k[key]).length},k))}
+function renderMonth(){
+  const ms=months(),year=R.year||2027;
+  if(!monSel||ms.indexOf(monSel)<0)monSel=ms.indexOf(suns[si].date.slice(0,7))>=0?suns[si].date.slice(0,7):(ms[ms.length-1]||"");
+  $("mon").innerHTML=Array.from({length:12},(_,i)=>{const ym=year+"-"+String(i+1).padStart(2,"0");return '<button data-m="'+ym+'" aria-pressed="'+(ym===monSel)+'"'+(ms.indexOf(ym)<0?" disabled":"")+'>'+(i+1)+'월</button>'}).join("");
+  if(!monSel){$("awards").innerHTML='<p class="empty">아직 저장된 기록이 없습니다.</p>';$("mbody").innerHTML="";$("mhead").innerHTML="";$("monF").innerHTML="";return}
+  const {kids,sund}=monthData(monSel),mon=+monSel.slice(5)+"월";
+  const nS=[...new Set([].concat(...Object.values(sund).map(s=>[...s])))].length;
+  $("monHint").textContent=mon+" · 저장된 주일 "+nS+"번. 개근은 그 달 우리 반이 저장한 주일에 모두 나온 아이입니다. 같은 점수는 같은 순위로 함께 올립니다.";
+  const full=kids.filter(k=>k.full).sort((a,b)=>a.cls.localeCompare(b.cls)||a.name.localeCompare(b.name,"ko"));
+  const li=(l,key,unit)=>l.length?'<ol>'+l.slice(0,8).map(k=>'<li><i>'+k.rk+'</i>'+esc(k.name)+' <span>'+esc(k.cls)+'</span><em>'+k[key]+unit+'</em></li>').join("")+'</ol>'+(l.length>8?'<p class="none">같은 점수 외 '+(l.length-8)+'명 · 아래 표에서 확인</p>':""):'<p class="none">해당 아이가 없습니다.</p>';
+  $("awards").innerHTML=
+    '<div class="aw t"><h3>달란트왕<small>'+mon+' 합계</small></h3>'+li(topN(kids,"tal",3),"tal","")+'</div>'+
+    '<div class="aw k"><h3>개근상<small>'+full.length+'명</small></h3>'+(full.length?'<div class="names">'+full.map(k=>'<span>'+esc(k.name)+' <small style="color:var(--soft)">'+esc(k.cls)+'</small></span>').join(" · ")+'</div>':'<p class="none">해당 아이가 없습니다.</p>')+'</div>'+
+    '<div class="aw"><h3>QT왕<small>QT 점수</small></h3>'+li(topN(kids,"qt",3),"qt","점")+'</div>'+
+    '<div class="aw"><h3>말씀왕<small>말씀 점수</small></h3>'+li(topN(kids,"word",3),"word","점")+'</div>'+
+    '<div class="aw"><h3>전도왕<small>데려온 친구</small></h3>'+li(topN(kids,"bring",3),"bring","명")+'</div>'+
+    '<div class="aw"><h3>암송왕<small>통과 횟수</small></h3>'+li(topN(kids,"mem",3),"mem","회")+'</div>';
+  $("monF").innerHTML=["전체"].concat(classes.map(c=>c.id)).map(o=>'<button data-f="'+esc(o)+'" aria-pressed="'+(o===monF)+'">'+esc(o)+'</button>').join("");
+  const MC=[["name","이름"],["cls","반"],["tal","달란트"],["att","출석"],["qt","QT 점수"],["word","말씀 점수"],["mem","암송"],["bring","전도"]];
+  $("mhead").innerHTML=MC.map(([k,l])=>'<th data-k="'+k+'"'+(k===mSortK?' aria-sort="'+(mSortD>0?"ascending":"descending")+'"':"")+'>'+l+(k===mSortK?(mSortD>0?" ▲":" ▼"):"")+'</th>').join("");
+  const l=kids.filter(k=>monF==="전체"||k.cls===monF).sort((a,b)=>{const x=a[mSortK],y=b[mSortK];return (typeof x==="string"?x.localeCompare(y,"ko"):x-y)*mSortD||a.name.localeCompare(b.name,"ko")});
+  $("mbody").innerHTML=l.map(k=>'<tr><td>'+esc(k.name)+(k.full?' <small style="color:var(--leaf);font-weight:700">개근</small>':"")+'</td><td>'+esc(k.cls)+'</td><td style="color:var(--coin);font-weight:700">'+k.tal+'</td><td>'+k.att+'/'+k.weeks+'</td><td>'+k.qt+'</td><td>'+k.word+'</td><td>'+(k.mem||"")+'</td><td>'+(k.bring||"")+(k.settle?' <small style="color:var(--soft)">정착 '+k.settle+'</small>':"")+'</td></tr>').join("")||'<tr><td colspan="8">이 반의 기록이 없습니다.</td></tr>';
+}
+$("mon").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;monSel=b.dataset.m;renderMonth()});
+$("monF").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;monF=b.dataset.f;renderMonth()});
+$("mhead").addEventListener("click",e=>{const th=e.target.closest("th");if(!th)return;const k=th.dataset.k;if(k===mSortK)mSortD=-mSortD;else{mSortK=k;mSortD=(k==="name"||k==="cls")?1:-1}renderMonth()});
+$("monCsv").onclick=async()=>{const {kids}=monthData(monSel);const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const head=["월","반","이름","달란트","출석","반 주일 수","개근","QT 점수","말씀 점수","암송","전도(명)","정착"];
+  const csv=[head.join(",")].concat(kids.sort((a,b)=>a.cls.localeCompare(b.cls)||b.tal-a.tal).map(k=>[+monSel.slice(5)+"월",k.cls,k.name,k.tal,k.att,k.weeks,k.full?"O":"",k.qt,k.word,k.mem,k.bring,k.settle].map(q).join(","))).join("\n");
+  try{await navigator.clipboard.writeText(csv);$("monNote").textContent=kids.length+"명을 복사했습니다. 시트나 엑셀에 붙여 넣으세요."}catch(e){$("monNote").textContent="복사가 막혀 있습니다. 구글 시트의 '월별집계' 탭을 이용해 주세요."}};
 let rankF="전체";
 function renderRank(){
   $("rankF").innerHTML=["전체"].concat(classes.map(c=>c.id)).map(o=>'<button data-f="'+esc(o)+'" aria-pressed="'+(o===rankF)+'">'+esc(o)+'</button>').join("");
