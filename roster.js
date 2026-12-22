@@ -397,6 +397,12 @@ window.ROSTER = {
    "memory": false
   },
   {
+   "date": "2027-02-13",
+   "label": "성경학교 (2/13 토)",
+   "memory": false,
+   "event": "성경학교"
+  },
+  {
    "date": "2027-02-14",
    "label": "2월 2주 (2/14)",
    "memory": true

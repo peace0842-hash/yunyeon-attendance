@@ -14,7 +14,9 @@ const SHEET_MONTH = '월별집계';
 // 달란트 기준 (talent.js와 같게 맞춰 주세요)
 const PT = { attend: 2, qt: [0, 1, 2, 3], word: [0, 1, 2, 3], memory: 3, bring: 5, settle: 5 };
 const QT_L = ['', '1-2일', '3-4일', '5일+'], WORD_L = ['', '1-2장', '3-4장', '5장+'];
-const MONTH_HEAD = ['월', '반', '이름', '구분', '출석', '반 주일 수', '개근', 'QT 점수', '말씀 점수', '암송', '전도(명)', '달란트', '학생ID'];
+// 주일이 아닌 행사 날: 출석 달란트만 (talent.js의 events와 같게)
+const EVENTS = { '2027-02-13': { name: '성경학교', attend: 5 } };
+const MONTH_HEAD = ['월', '반', '이름', '구분', '출석', '반 주일 수', '개근', '행사 출석', 'QT 점수', '말씀 점수', '암송', '전도(명)', '달란트', '학생ID'];
 const REC_HEAD = ['저장시각', '주일', '주일이름', '반', '담임', '학생ID', '이름', '구분', '출석', 'QT', '말씀읽기', '암송', '달란트', '입력한 선생님'];
 const MEMO_HEAD = ['저장시각', '주일', '반', '메모', '입력한 선생님'];
 // 구분 열을 '재적'으로 바꾸면 정착(전도 달란트 +5), '삭제'로 바꾸면 출석부에서 빠집니다.
@@ -23,7 +25,7 @@ const NEW_HEAD = ['등록시각', '학생ID', '이름', '반', '첫 주일', '�
 function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
-    if (p.action === 'ping') return out({ ok: true, version: 3 });
+    if (p.action === 'ping') return out({ ok: true, version: 4 });
     if (p.action === 'load') {
       if (!isTeacher(p.code)) return out({ ok: false, error: 'code' });
       const all = readAll(sheet(SHEET_REC, REC_HEAD));
@@ -118,11 +120,13 @@ function rebuildMonthly() {
   const fr = friends(recs);
   const m = {}, sundays = {};
   const key = (ym, id) => ym + '|' + id;
-  const get = (ym, id, cls, name, kind) => m[key(ym, id)] || (m[key(ym, id)] = { ym, id, cls, name, kind, att: 0, qt: 0, word: 0, mem: 0, bring: 0, tal: 0 });
+  const get = (ym, id, cls, name, kind) => m[key(ym, id)] || (m[key(ym, id)] = { ym, id, cls, name, kind, att: 0, ev: 0, qt: 0, word: 0, mem: 0, bring: 0, tal: 0 });
   recs.forEach(r => {
     const ym = String(r['주일']).slice(0, 7); if (!ym) return;
-    (sundays[ym + '|' + r['반']] = sundays[ym + '|' + r['반']] || {})[r['주일']] = 1;
     const k = get(ym, r['학생ID'], r['반'], r['이름'], r['구분']);
+    const ev = EVENTS[r['주일']];
+    if (ev) { if (r['출석'] === 'O') { k.ev++; k.tal += ev.attend; } return; }   // 행사 날은 출석 달란트만, 개근 계산에서 제외
+    (sundays[ym + '|' + r['반']] = sundays[ym + '|' + r['반']] || {})[r['주일']] = 1;
     if (r['출석'] !== 'O') return;
     const q = PT.qt[Math.max(0, QT_L.indexOf(r['QT']))] || 0, w = PT.word[Math.max(0, WORD_L.indexOf(r['말씀읽기']))] || 0;
     k.att++; k.qt += q; k.word += w; if (r['암송'] === 'O') k.mem++;
@@ -137,7 +141,7 @@ function rebuildMonthly() {
   });
   const rows = Object.values(m).sort((a, b) => a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : a.cls < b.cls ? -1 : a.cls > b.cls ? 1 : a.name < b.name ? -1 : 1).map(k => {
     const n = Object.keys(sundays[k.ym + '|' + k.cls] || {}).length;
-    return [Number(k.ym.slice(5)) + '월', k.cls, k.name, k.kind, k.att, n, n && k.att >= n ? 'O' : '', k.qt, k.word, k.mem, k.bring, k.tal, k.id];
+    return [Number(k.ym.slice(5)) + '월', k.cls, k.name, k.kind, k.att, n, n && k.att >= n ? 'O' : '', k.ev || '', k.qt, k.word, k.mem, k.bring, k.tal, k.id];
   });
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(SHEET_MONTH);

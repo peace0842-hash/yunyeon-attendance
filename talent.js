@@ -7,13 +7,20 @@ window.TALENT = {
   memory: 3,                                   // 암송 통과 (암송 확인 주일에만)
   bring: 5,                                    // 전도: 친구를 데려옴
   settle: 5,                                   // 전도: 데려온 친구가 정착
-  settleWeeks: 4                               // 정착 = 첫 주일부터 4번 출석 (또는 시트에서 '재적'으로 바꿈)
+  settleWeeks: 4,                              // 정착 = 첫 주일부터 4번 출석 (또는 시트에서 '재적'으로 바꿈)
+  /* 주일이 아닌 행사 날: 출석 달란트만 따로 주고 QT·말씀·암송은 받지 않습니다.
+     날짜를 더하려면 roster.js의 sundays에도 같은 날짜를 "event"와 함께 넣고, Code.gs의 EVENTS에도 넣어 주세요. */
+  events: {
+    "2027-02-13": { name: "성경학교", attend: 5 }
+  }
 };
+window.TALENT.isEvent = function (date) { return !!window.TALENT.events[date]; };
 
 /* 한 주 기록 → 달란트 (전도 제외) */
-window.TALENT.week = function (k) {
+window.TALENT.week = function (k, date) {
   var T = window.TALENT;
   if (!k || !k.present) return 0;
+  if (date && T.events[date]) return T.events[date].attend;
   return T.attend + (T.qt.pts[k.qt | 0] || 0) + (T.word.pts[k.word | 0] || 0) + (k.memory ? T.memory : 0);
 };
 /* 시트 한 줄 → 기록 */

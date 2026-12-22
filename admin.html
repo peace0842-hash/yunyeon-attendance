@@ -197,7 +197,7 @@ td.w{color:var(--warn);font-weight:700}
 <script>
 {
 const R=window.ROSTER,A=window.API,T=window.TALENT;
-const wk=x=>T.week(T.fromRow(x)),lvQ=x=>T.fromRow(x).qt,lvW=x=>T.fromRow(x).word;
+const wk=x=>T.week(T.fromRow(x),x["주일"]),isEv=d=>T.isEvent(d),lvQ=x=>T.fromRow(x).qt,lvW=x=>T.fromRow(x).word;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
@@ -274,9 +274,10 @@ function perKid(){
   friends.forEach(f=>{if(!m[f.id])m[f.id]={id:f.id,name:f.name,cls:f.cls,kind:f.kind||"새친구",first:f.first,who:f.who,recs:[]};else m[f.id].first=f.first});
   rows.forEach(x=>{const id=x["학생ID"];if(!m[id])m[id]={id,name:x["이름"],cls:x["반"],kind:x["구분"],recs:[]};m[id].recs.push(x)});
   return Object.values(m).map(k=>{k.recs.sort((a,b)=>a["주일"]<b["주일"]?1:-1);
-    const n=k.recs.length,p=k.recs.filter(x=>x["출석"]==="O").length;let streak=0;for(const x of k.recs){if(x["출석"]==="O")break;streak++}
+    const reg=k.recs.filter(x=>!isEv(x["주일"]));const n=reg.length,p=reg.filter(x=>x["출석"]==="O").length;let streak=0;for(const x of reg){if(x["출석"]==="O")break;streak++}
+    const ev=k.recs.filter(x=>isEv(x["주일"])&&x["출석"]==="O").length;
     const br=T.bringFor(k.id,friends);
-    return Object.assign(k,{n,p,rate:n?p/n:0,qt:k.recs.filter(x=>lvQ(x)>0).length,word:k.recs.filter(x=>lvW(x)>0).length,mem:k.recs.filter(x=>x["암송"]==="O").length,bring:br.brought,tal:k.recs.reduce((a,x)=>a+wk(x),0)+br.pts,streak:isAway(k.kind)?0:streak,last:k.recs[0]?k.recs[0]["주일"]:""})});
+    return Object.assign(k,{n,p,ev,rate:n?p/n:0,qt:k.recs.filter(x=>lvQ(x)>0).length,word:k.recs.filter(x=>lvW(x)>0).length,mem:k.recs.filter(x=>x["암송"]==="O").length,bring:br.brought,tal:k.recs.reduce((a,x)=>a+wk(x),0)+br.pts,streak:isAway(k.kind)?0:streak,last:k.recs[0]?k.recs[0]["주일"]:""})});
 }
 function renderCare(){
   const list=perKid().filter(k=>k.streak>=2).sort((a,b)=>b.streak-a.streak);
@@ -294,10 +295,12 @@ function monthData(ym){
   const base=id=>{const st=R.students.find(s=>s.id===id)||friends.find(f=>f.id===id)||{};return st};
   const get=(id,cls,name,kind)=>m[id]||(m[id]={id,cls,name,kind,att:0,qt:0,qtw:0,word:0,wdw:0,mem:0,bring:0,settle:0,tal:0,weeks:0});
   rows.forEach(x=>{const d=x["주일"]||"";if(d.slice(0,7)!==ym)return;
+    const k=get(x["학생ID"],x["반"],x["이름"],x["구분"]);
+    if(isEv(d)){if(x["출석"]==="O"){k.ev=(k.ev||0)+1;k.tal+=T.week({present:true},d)}return}
     (sund[x["반"]]=sund[x["반"]]||new Set()).add(d);
-    const k=get(x["학생ID"],x["반"],x["이름"],x["구분"]);if(x["출석"]!=="O")return;
+    if(x["출석"]!=="O")return;
     const r=T.fromRow(x),q=T.qt.pts[r.qt]||0,w=T.word.pts[r.word]||0;
-    k.att++;k.qt+=q;if(q)k.qtw++;k.word+=w;if(w)k.wdw++;if(r.memory)k.mem++;k.tal+=T.week(r)});
+    k.att++;k.qt+=q;if(q)k.qtw++;k.word+=w;if(w)k.wdw++;if(r.memory)k.mem++;k.tal+=T.week(r,d)});
   const last={};rows.forEach(x=>{last[x["학생ID"]]=x});
   friends.forEach(f=>{if(!f.bringerId)return;const b=last[f.bringerId]||base(f.bringerId);
     const mk=()=>get(f.bringerId,b["반"]||b.cls||"",b["이름"]||b.name||f.bringer,b["구분"]||b.kind||"");
@@ -329,7 +332,7 @@ function renderMonth(){
   const MC=[["name","이름"],["cls","반"],["tal","달란트"],["att","출석"],["qt","QT 점수"],["word","말씀 점수"],["mem","암송"],["bring","전도"]];
   $("mhead").innerHTML=MC.map(([k,l])=>'<th data-k="'+k+'"'+(k===mSortK?' aria-sort="'+(mSortD>0?"ascending":"descending")+'"':"")+'>'+l+(k===mSortK?(mSortD>0?" ▲":" ▼"):"")+'</th>').join("");
   const l=kids.filter(k=>monF==="전체"||k.cls===monF).sort((a,b)=>{const x=a[mSortK],y=b[mSortK];return (typeof x==="string"?x.localeCompare(y,"ko"):x-y)*mSortD||a.name.localeCompare(b.name,"ko")});
-  $("mbody").innerHTML=l.map(k=>'<tr><td>'+esc(k.name)+(k.full?' <small style="color:var(--leaf);font-weight:700">개근</small>':"")+'</td><td>'+esc(k.cls)+'</td><td style="color:var(--coin);font-weight:700">'+k.tal+'</td><td>'+k.att+'/'+k.weeks+'</td><td>'+k.qt+'</td><td>'+k.word+'</td><td>'+(k.mem||"")+'</td><td>'+(k.bring||"")+(k.settle?' <small style="color:var(--soft)">정착 '+k.settle+'</small>':"")+'</td></tr>').join("")||'<tr><td colspan="8">이 반의 기록이 없습니다.</td></tr>';
+  $("mbody").innerHTML=l.map(k=>'<tr><td>'+esc(k.name)+(k.full?' <small style="color:var(--leaf);font-weight:700">개근</small>':"")+(k.ev?' <small style="color:var(--sky);font-weight:700">성경학교</small>':"")+'</td><td>'+esc(k.cls)+'</td><td style="color:var(--coin);font-weight:700">'+k.tal+'</td><td>'+k.att+'/'+k.weeks+'</td><td>'+k.qt+'</td><td>'+k.word+'</td><td>'+(k.mem||"")+'</td><td>'+(k.bring||"")+(k.settle?' <small style="color:var(--soft)">정착 '+k.settle+'</small>':"")+'</td></tr>').join("")||'<tr><td colspan="8">이 반의 기록이 없습니다.</td></tr>';
 }
 $("mon").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;monSel=b.dataset.m;renderMonth()});
 $("monF").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;monF=b.dataset.f;renderMonth()});
@@ -352,7 +355,7 @@ function renderMemos(date){
 }
 function renderGoals(){
   const ks=perKid().filter(k=>!isAway(k.kind)&&k.n>0);
-  const weeks=[...new Set(rows.map(x=>x["주일"]))];
+  const weeks=[...new Set(rows.map(x=>x["주일"]))].filter(d=>!isEv(d));
   let qr=0,qn=0;weeks.forEach(d=>{const w=rows.filter(x=>x["주일"]===d&&x["출석"]==="O");if(w.length){qr+=w.filter(x=>lvQ(x)>=2).length/w.length;qn++}});
   const qAvg=qn?Math.round(qr/qn*100):0;
   const mem15=ks.filter(k=>k.mem>=15).length;

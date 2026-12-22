@@ -227,39 +227,41 @@ function blank(){st={};kidsOf(classes[ci]).forEach(k=>S(k.id))}
 
 /* 달란트 */
 const sun=()=>suns[si];
-function weekPts(id){return T.week(S(id))+T.bringFor(id,friendList(),sun().date).pts}
-function totalPts(id){let n=0;hist.forEach(r=>{if(r["학생ID"]===id&&r["주일"]!==sun().date)n+=T.week(T.fromRow(r))});return n+T.week(S(id))+T.bringFor(id,friendList()).pts}
+const EV=()=>T.events[sun().date]||null;
+function weekPts(id){return T.week(S(id),sun().date)+T.bringFor(id,friendList(),sun().date).pts}
+function totalPts(id){let n=0;hist.forEach(r=>{if(r["학생ID"]===id&&r["주일"]!==sun().date)n+=T.week(T.fromRow(r),r["주일"])});return n+T.week(S(id),sun().date)+T.bringFor(id,friendList()).pts}
 
 function renderChips(){
   $("chips").innerHTML=classes.map((c,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===ci)+'">'+esc(c.id)+'<small>'+esc(c.teacher?c.teacher+" 선생님":"담임 필요")+'</small></button>').join("");
   const b=$("chips").children[ci];if(b)b.scrollIntoView({block:"nearest",inline:"center"});
 }
 function renderSun(){const s=sun();$("sunName").textContent=s.label;
-  $("sunNote").textContent=(s.date===t?"오늘":s.date<t?"지난 주일":"다가오는 주일")+" · "+s.date.replace(/-/g,".")+(s.memory?" · 암송 확인 주일":"");
+  $("sunNote").textContent=(s.date===t?"오늘":s.event?(s.date<t?"지난 행사":"다가오는 행사"):s.date<t?"지난 주일":"다가오는 주일")+" · "+s.date.replace(/-/g,".")+(s.event?" · "+s.event+" 출석부":s.memory?" · 암송 확인 주일":"");
   $("prevSun").disabled=si<=0;$("nextSun").disabled=si>=suns.length-1}
 
 const sprout='<svg viewBox="0 0 48 48" aria-hidden="true"><path class="sp" d="M24 22c-2-7-9-10-16-9 1 7 7 11 16 9z"/><path class="sp" d="M24 18c2-7 9-10 16-9-1 7-7 11-16 9z"/><rect class="sp" x="22.5" y="16" width="3" height="16" rx="1.5"/><path class="pot" d="M12 30h24l-3 14H15z"/></svg>';
 function row(k){const s=S(k.id),on=s.present,w=weekPts(k.id),tot=totalPts(k.id),br=T.bringFor(k.id,friendList(),sun().date);
-  let h='<div class="kid'+(on?" on":"")+'" data-id="'+esc(k.id)+'"><div class="top2"><button class="att" data-a="present" aria-pressed="'+on+'">'+sprout+'<span><span class="nm">'+esc(k.name)+(k.kind==="새친구"?'<span class="tag">새친구</span>':"")+'</span><span class="st">'+(on?"출석 +"+T.attend:"결석 · 눌러서 출석")+'</span></span></button>'+
+  let h='<div class="kid'+(on?" on":"")+'" data-id="'+esc(k.id)+'"><div class="top2"><button class="att" data-a="present" aria-pressed="'+on+'">'+sprout+'<span><span class="nm">'+esc(k.name)+(k.kind==="새친구"?'<span class="tag">새친구</span>':"")+'</span><span class="st">'+(on?"출석 +"+(EV()?EV().attend:T.attend):"결석 · 눌러서 출석")+'</span></span></button>'+
     '<div class="tal"><b class="'+(w?"":"z")+'">+'+w+'</b><small>누적 '+tot+'</small></div></div>';
   if(on){
-    h+='<div class="acts">'+
+    h+='<div class="acts">'+(EV()?"":
       '<button class="lv qt'+(s.qt?" v":"")+'" data-a="qt" aria-label="'+esc(k.name)+' QT">QT<b>'+(T.qt.labels[s.qt]||"0일")+'</b>'+(s.qt?'<i>+'+T.qt.pts[s.qt]+'</i>':"")+'</button>'+
       '<button class="lv wd'+(s.word?" v":"")+'" data-a="word" aria-label="'+esc(k.name)+' 말씀읽기">말씀<b>'+(T.word.labels[s.word]||"0장")+'</b>'+(s.word?'<i>+'+T.word.pts[s.word]+'</i>':"")+'</button>'+
-      (sun().memory?'<button class="lv mem'+(s.memory?" v":"")+'" data-a="memory" aria-pressed="'+s.memory+'" aria-label="'+esc(k.name)+' 암송">암송<b>'+(s.memory?"통과":"—")+'</b>'+(s.memory?'<i>+'+T.memory+'</i>':"")+'</button>':"")+
+      (sun().memory?'<button class="lv mem'+(s.memory?" v":"")+'" data-a="memory" aria-pressed="'+s.memory+'" aria-label="'+esc(k.name)+' 암송">암송<b>'+(s.memory?"통과":"—")+'</b>'+(s.memory?'<i>+'+T.memory+'</i>':"")+'</button>':""))+
       '<button class="lv ev'+(br.brought?" v":"")+'" data-a="bring" aria-label="'+esc(k.name)+'이 데려온 새친구 등록">전도<b>'+(br.brought?br.brought+"명":"＋")+'</b>'+(br.brought?'<i>+'+br.pts+'</i>':"")+'</button>'+
     '</div>'}
   return h+'</div>'}
 function render(){
   const c=classes[ci],ks=kidsOf(c),main=ks.filter(k=>!isAway(k)),away=ks.filter(isAway);
   $("className").textContent=c.id+"반";
+  $("howto").textContent=EV()?"오늘은 "+EV().name+" 출석부입니다. 이름을 누르면 출석 +"+EV().attend+", QT·말씀·암송은 받지 않습니다.":"이름을 누르면 출석. QT·말씀은 누를 때마다 단계가 올라가고, 끝에서 한 번 더 누르면 0으로 돌아갑니다.";
   $("list").innerHTML=main.map(row).join("")||'<p class="sub">이 반에 학생이 없습니다. roster.js에서 반을 확인해 주세요.</p>';
   $("away").innerHTML=away.map(row).join("");$("awayHead").hidden=!away.length;
   const n=ks.filter(k=>S(k.id).present).length;
   $("bigNum").innerHTML=esc(n)+'<span>/'+esc(main.length)+'명</span>';
   $("barFill").style.width=(main.length?Math.min(100,n/main.length*100):0)+"%";
   const q=ks.filter(k=>S(k.id).qt).length,wd=ks.filter(k=>S(k.id).word).length,m=ks.filter(k=>S(k.id).memory).length,sum=ks.reduce((a,k)=>a+weekPts(k.id),0);
-  $("mini").innerHTML='<span><i class="dot" style="background:var(--coin)"></i>이번 주 반 달란트 <b>'+sum+'</b></span><span><i class="dot" style="background:var(--sun)"></i>QT <b>'+q+'</b>명</span><span><i class="dot" style="background:var(--plum)"></i>말씀 <b>'+wd+'</b>명</span>'+(sun().memory?'<span><i class="dot" style="background:var(--sky)"></i>암송 <b>'+m+'</b>명</span>':"");
+  $("mini").innerHTML=EV()?'<span><i class="dot" style="background:var(--coin)"></i>'+esc(EV().name)+' 반 달란트 <b>'+sum+'</b></span><span>출석 1명 +'+EV().attend+' · QT·말씀·암송 없음</span>':'<span><i class="dot" style="background:var(--coin)"></i>이번 주 반 달란트 <b>'+sum+'</b></span><span><i class="dot" style="background:var(--sun)"></i>QT <b>'+q+'</b>명</span><span><i class="dot" style="background:var(--plum)"></i>말씀 <b>'+wd+'</b>명</span>'+(sun().memory?'<span><i class="dot" style="background:var(--sky)"></i>암송 <b>'+m+'</b>명</span>':"");
 }
 function setState(h,dis){$("saveState").innerHTML=h;$("saveBtn").disabled=!!dis||busy}
 function touch(){dirty=true;setState("<b>저장 전</b>입니다.",false)}
@@ -318,7 +320,7 @@ $("whoIn").addEventListener("change",()=>{const w=ls.json("att.who",{});w[classe
 $("saveBtn").onclick=async()=>{
   if(busy)return;const c=classes[ci],s=sun();
   const p={date:s.date,label:s.label,cls:c.id,teacher:c.teacher,who:$("whoIn").value.trim(),memo:$("memo").value.trim(),
-    kids:kidsOf(c).map(k=>{const x=S(k.id);return {id:k.id,name:k.name,kind:k.kind,present:x.present,qt:x.present?x.qt:0,word:x.present?x.word:0,memory:x.present&&s.memory&&x.memory,talent:T.week(x)}})};
+    kids:kidsOf(c).map(k=>{const x=S(k.id);return {id:k.id,name:k.name,kind:k.kind,present:x.present,qt:x.present?x.qt:0,word:x.present?x.word:0,memory:x.present&&s.memory&&x.memory&&!EV(),talent:T.week(x,s.date)}})};
   busy=true;setState("저장하는 중…",true);
   try{const r=await A.save(Object.assign({},p,{code}));busy=false;
     if(r&&r.ok){const pd=pendingAll();delete pd[s.date+"|"+c.id];setPending(pd);dirty=false;showPending();
@@ -361,7 +363,7 @@ $("nf").onsubmit=async e=>{e.preventDefault();
   S(f.id).present=true;render();touch();
   setState("<b>"+esc(name)+"</b> 등록 완료"+(by?" · "+esc(by.name)+" 전도 +"+T.bring:"")+" · <b>저장하기</b>를 눌러 주세요.",false)};
 
-$("rules").innerHTML=[["출석",T.attend],["QT 1-2일 / 3-4일 / 5일 이상",T.qt.pts.slice(1).join(" / ")],["말씀읽기 1-2장 / 3-4장 / 5장 이상",T.word.pts.slice(1).join(" / ")],["암송 통과 (암송 확인 주일)",T.memory],["전도 · 친구를 데려옴",T.bring],["전도 · 그 친구가 정착 ("+T.settleWeeks+"번 출석)","+"+T.settle]].map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join("");
+$("rules").innerHTML=[["출석",T.attend],["QT 1-2일 / 3-4일 / 5일 이상",T.qt.pts.slice(1).join(" / ")],["말씀읽기 1-2장 / 3-4장 / 5장 이상",T.word.pts.slice(1).join(" / ")],["암송 통과 (암송 확인 주일)",T.memory],].concat(Object.keys(T.events).map(d=>[T.events[d].name+" 출석 ("+d.slice(5).replace("-","/")+")",T.events[d].attend])).concat([["전도 · 친구를 데려옴",T.bring],["전도 · 그 친구가 정착 ("+T.settleWeeks+"번 출석)","+"+T.settle]]).map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join("");
 
 showPending();loadRec();if(!A.demo&&code)flush();
 }
