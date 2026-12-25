@@ -36,8 +36,8 @@ window.ROSTER = {
    "id": "2-2",
    "grade": "2학년",
    "sex": "남",
-   "teacher": "",
-   "status": "담임 필요"
+   "teacher": "김선희",
+   "status": "담임 있음"
   },
   {
    "id": "2-3",
@@ -57,8 +57,8 @@ window.ROSTER = {
    "id": "3-2",
    "grade": "3학년",
    "sex": "남",
-   "teacher": "",
-   "status": "담임 필요"
+   "teacher": "이은진",
+   "status": "담임 있음"
   },
   {
    "id": "3-3",
