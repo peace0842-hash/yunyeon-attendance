@@ -25,7 +25,7 @@ const NEW_HEAD = ['등록시각', '학생ID', '이름', '반', '첫 주일', '�
 function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
-    if (p.action === 'ping') return out({ ok: true, version: 4 });
+    if (p.action === 'ping') return out({ ok: true, version: 5 });
     if (p.action === 'load') {
       if (!isTeacher(p.code)) return out({ ok: false, error: 'code' });
       const all = readAll(sheet(SHEET_REC, REC_HEAD));
@@ -209,14 +209,26 @@ function readAll(sh) {
   });
 }
 
-// dateCol, clsCol: 0부터 센 열 번호
+/* 같은 주일·같은 반의 줄만 고칩니다. 다른 반·다른 주일의 줄은 건드리지 않습니다.
+   순서: 있던 줄에 덮어쓰기 → 모자라면 맨 아래에 추가 → 남으면 삭제 (중간에 멈춰도 다른 기록은 그대로)
+   dateCol, clsCol: 0부터 센 열 번호 */
 function replaceRows(sh, date, cls, newRows, dateCol, clsCol) {
-  const v = sh.getDataRange().getValues();
-  const width = v[0].length;
-  const keep = v.slice(1).filter(r => r.join('') !== '' && !(norm(r[dateCol]) === date && String(r[clsCol]) === cls)).map(r => r.map(norm));
-  const all = keep.concat(newRows.map(r => r.map(String)));
-  if (v.length > 1) sh.getRange(2, 1, v.length - 1, width).clearContent();
-  if (all.length) sh.getRange(2, 1, all.length, width).setNumberFormat('@').setValues(all);
+  const last = sh.getLastRow();
+  const at = [];   // 이 주일·이 반이 이미 있는 줄 번호
+  if (last > 1) sh.getRange(2, 1, last - 1, Math.max(dateCol, clsCol) + 1).getValues().forEach((r, i) => {
+    if (norm(r[dateCol]) === date && String(r[clsCol]) === cls) at.push(i + 2);
+  });
+  const put = (row, rows) => sh.getRange(row, 1, rows.length, rows[0].length).setNumberFormat('@').setValues(rows);
+  const rows = newRows.map(r => r.map(String));
+  const n = Math.min(at.length, rows.length);
+  for (let i = 0; i < n;) {                      // 붙어 있는 줄끼리 한 번에 쓰기
+    let k = i + 1;
+    while (k < n && at[k] === at[k - 1] + 1) k++;
+    put(at[i], rows.slice(i, k));
+    i = k;
+  }
+  if (rows.length > n) put(last + 1, rows.slice(n));
+  for (let i = at.length - 1; i >= n; i--) sh.deleteRow(at[i]);
 }
 
 function out(o) {

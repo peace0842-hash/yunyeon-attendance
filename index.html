@@ -77,7 +77,7 @@ h1,h2{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
   <section class="gate" id="gate" hidden>
     <h2>교사 코드를 넣어 주세요</h2>
     <p>교역자에게 받은 코드입니다. 이 휴대폰에서는 한 번만 넣으면 됩니다.</p>
-    <form id="gateForm"><input id="codeIn" inputmode="numeric" autocomplete="off" aria-label="교사 코드"><button>확인</button></form>
+    <form id="gateForm"><input id="codeIn" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="교사 코드"><button>확인</button></form>
   </section>
 
 <style>
@@ -157,7 +157,7 @@ h1,h2{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
 .rules td{padding:5px 0;border-top:1px solid var(--line)}
 .rules td:last-child{text-align:right;color:var(--coin);font-weight:700;white-space:nowrap}
 </style>
-    <div class="quick"><button id="allIn">모두 출석</button><button id="clearAll">모두 지우기</button><button class="add" id="addOpen">＋ 새친구</button></div>
+    <div class="quick"><button id="allIn">모두 출석</button><button class="add" id="addOpen">＋ 새친구</button></div>
     <form class="nf" id="nf" hidden autocomplete="off">
       <h3>새친구 등록</h3>
       <div class="r2">
@@ -170,13 +170,13 @@ h1,h2{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
       <div class="btns"><button type="button" id="nfCancel">취소</button><button class="ok" id="nfOk">등록하고 출석 체크</button></div>
       <p class="note" id="nfNoteLine"></p>
     </form>
-    <p class="howto" id="howto">이름을 누르면 출석. QT·말씀은 누를 때마다 단계가 올라가고, 끝에서 한 번 더 누르면 0으로 돌아갑니다.</p>
+    <p class="howto" id="howto"></p>
     <div class="list" id="list"></div>
     <p class="sub" id="awayHead" hidden>장기 결석·해외 거주 — 나왔을 때만 눌러 주세요</p>
     <div class="list" id="away"></div>
     <div class="memo">
       <label for="memo">반 메모 (결석 사유, 심방 필요, 새친구 소식)</label>
-      <textarea id="memo" placeholder="예: 하온이 감기로 결석, 다음 주 전화 심방"></textarea>
+      <textarea id="memo" placeholder="예: ○○ 감기로 결석, 다음 주 전화 심방"></textarea>
     </div>
     <details class="rules"><summary>달란트 기준 보기</summary><table id="rules"></table></details>
   </section>
@@ -254,14 +254,14 @@ function row(k){const s=S(k.id),on=s.present,w=weekPts(k.id),tot=totalPts(k.id),
 function render(){
   const c=classes[ci],ks=kidsOf(c),main=ks.filter(k=>!isAway(k)),away=ks.filter(isAway);
   $("className").textContent=c.id+"반";
-  $("howto").textContent=EV()?"오늘은 "+EV().name+" 출석부입니다. 이름을 누르면 출석 +"+EV().attend+", QT·말씀·암송은 받지 않습니다.":"이름을 누르면 출석. QT·말씀은 누를 때마다 단계가 올라가고, 끝에서 한 번 더 누르면 0으로 돌아갑니다.";
+  $("howto").textContent=EV()?EV().name+" 출석만 받습니다. 이름을 누르면 +"+EV().attend+".":"이름을 누르면 출석, QT·말씀은 누를 때마다 한 칸씩.";
   $("list").innerHTML=main.map(row).join("")||'<p class="sub">이 반에 학생이 없습니다. roster.js에서 반을 확인해 주세요.</p>';
   $("away").innerHTML=away.map(row).join("");$("awayHead").hidden=!away.length;
   const n=ks.filter(k=>S(k.id).present).length;
   $("bigNum").innerHTML=esc(n)+'<span>/'+esc(main.length)+'명</span>';
   $("barFill").style.width=(main.length?Math.min(100,n/main.length*100):0)+"%";
   const q=ks.filter(k=>S(k.id).qt).length,wd=ks.filter(k=>S(k.id).word).length,m=ks.filter(k=>S(k.id).memory).length,sum=ks.reduce((a,k)=>a+weekPts(k.id),0);
-  $("mini").innerHTML=EV()?'<span><i class="dot" style="background:var(--coin)"></i>'+esc(EV().name)+' 반 달란트 <b>'+sum+'</b></span><span>출석 1명 +'+EV().attend+' · QT·말씀·암송 없음</span>':'<span><i class="dot" style="background:var(--coin)"></i>이번 주 반 달란트 <b>'+sum+'</b></span><span><i class="dot" style="background:var(--sun)"></i>QT <b>'+q+'</b>명</span><span><i class="dot" style="background:var(--plum)"></i>말씀 <b>'+wd+'</b>명</span>'+(sun().memory?'<span><i class="dot" style="background:var(--sky)"></i>암송 <b>'+m+'</b>명</span>':"");
+  $("mini").innerHTML=EV()?'<span><i class="dot" style="background:var(--coin)"></i>'+esc(EV().name)+' 반 달란트 <b>'+sum+'</b></span>':'<span><i class="dot" style="background:var(--coin)"></i>이번 주 반 달란트 <b>'+sum+'</b></span><span><i class="dot" style="background:var(--sun)"></i>QT <b>'+q+'</b>명</span><span><i class="dot" style="background:var(--plum)"></i>말씀 <b>'+wd+'</b>명</span>'+(sun().memory?'<span><i class="dot" style="background:var(--sky)"></i>암송 <b>'+m+'</b>명</span>':"");
 }
 function setState(h,dis){$("saveState").innerHTML=h;$("saveBtn").disabled=!!dis||busy}
 function touch(){dirty=true;setState("<b>저장 전</b>입니다.",false)}
@@ -313,7 +313,6 @@ function onList(e){const b=e.target.closest("button[data-a]");if(!b)return;const
   render();touch()}
 $("list").addEventListener("click",onList);$("away").addEventListener("click",onList);
 $("allIn").onclick=()=>{kidsOf(classes[ci]).filter(k=>!isAway(k)).forEach(k=>S(k.id).present=true);render();touch()};
-$("clearAll").onclick=()=>{blank();render();touch()};
 $("memo").addEventListener("input",touch);
 $("whoIn").addEventListener("change",()=>{const w=ls.json("att.who",{});w[classes[ci].id]=$("whoIn").value.trim();ls.set("att.who",JSON.stringify(w))});
 
