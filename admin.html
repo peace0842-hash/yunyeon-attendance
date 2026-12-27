@@ -341,13 +341,13 @@ function renderMemos(date){
 function renderGoals(){
   const ks=perKid().filter(k=>!isAway(k.kind)&&k.n>0);
   const weeks=[...new Set(rows.map(x=>x["주일"]))].filter(d=>!isEv(d));
-  let qr=0,qn=0;weeks.forEach(d=>{const w=rows.filter(x=>x["주일"]===d&&x["출석"]==="O");if(w.length){qr+=w.filter(x=>lvQ(x)>=2).length/w.length;qn++}});
+  let qr=0,qn=0;weeks.forEach(d=>{const w=rows.filter(x=>x["주일"]===d&&x["출석"]==="O");if(w.length){qr+=w.filter(x=>lvQ(x)===3).length/w.length;qn++}});
   const qAvg=qn?Math.round(qr/qn*100):0;
   const mem15=ks.filter(k=>k.mem>=15).length;
   const nfAll=perKid().filter(k=>k.kind==="새친구"||k.first),nf4=nfAll.filter(k=>(k.first?k.recs.filter(x=>x["주일"]>=k.first&&x["출석"]==="O").length:k.p)>=4).length;
   const g=(title,val,goal,unit,note)=>'<div class="gl"><div class="t">'+title+'</div><b>'+val+unit+'</b> <span class="hint">목표 '+goal+unit+'</span><div class="mt"><i style="width:'+Math.min(100,goal?val/goal*100:0)+'%"></i></div><small>'+note+'</small></div>';
   $("goals").innerHTML=
-    g("주 3회 이상 QT 비율 (주일 평균)",qAvg,50,"%","출석한 아이 중 QT 3-4일·5일+로 체크된 비율의 주일별 평균")+
+    g("주 5일 이상 QT 비율 (주일 평균)",qAvg,70,"%","출석한 아이 중 QT 5일+로 체크된 비율의 주일별 평균")+
     g("암송 15회 이상 통과한 아이",pct(mem15,ks.length),60,"%",mem15+"명 / "+ks.length+"명 · 통과 1회를 1구절로 셉니다")+
     g("새친구 4주 이상 출석",nfAll.length?pct(nf4,nfAll.length):0,80,"%",nfAll.length?nf4+"명 / 새친구 "+nfAll.length+"명":"명단에 새친구로 표시된 아이가 아직 없습니다");
 }
