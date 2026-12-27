@@ -23,7 +23,7 @@ window.API = (function () {
   }
   function rowsFrom(p, at) {
     return p.kids.map(function (k) {
-      return { "저장시각": at, "주일": p.date, "주일이름": p.label || "", "반": p.cls, "담임": p.teacher || "", "학생ID": k.id, "이름": k.name, "구분": k.kind || "", "출석": k.present ? "O" : "", "QT": k.present ? QTL[k.qt | 0] : "", "말씀읽기": k.present ? WDL[k.word | 0] : "", "암송": k.present && k.memory ? "O" : "", "달란트": String(k.talent || 0), "입력한 선생님": p.who || "" };
+      return { "저장시각": at, "주일": p.date, "주일이름": p.label || "", "반": p.cls, "담임": p.teacher || "", "학생ID": k.id, "이름": k.name, "구분": k.kind || "", "출석": k.present ? "O" : "", "QT": QTL[k.qt | 0], "말씀읽기": WDL[k.word | 0], "암송": k.memory ? "O" : "", "달란트": String(k.talent || 0), "입력한 선생님": p.who || "" };
     });
   }
   return {
@@ -33,7 +33,7 @@ window.API = (function () {
       if (demo) {
         var all = lget(RK, []), cr = all.filter(function (r) { return r["반"] === cls; });
         var m = lget(MK, []).filter(function (r) { return r["주일"] === date && r["반"] === cls; })[0];
-        return { ok: true, rows: cr.filter(function (r) { return r["주일"] === date; }), classRows: cr, memo: m ? m["메모"] : "", friends: demoFriends(all) };
+        return { ok: true, version: 6, rows: cr.filter(function (r) { return r["주일"] === date; }), classRows: cr, memo: m ? m["메모"] : "", friends: demoFriends(all) };
       }
       return get({ action: "load", code: code, date: date, cls: cls });
     },

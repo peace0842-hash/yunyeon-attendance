@@ -296,9 +296,8 @@ function monthData(ym){
     const k=get(x["학생ID"],x["반"],x["이름"],x["구분"]);
     if(isEv(d)){if(x["출석"]==="O"){k.ev=(k.ev||0)+1;k.tal+=T.week({present:true},d)}return}
     (sund[x["반"]]=sund[x["반"]]||new Set()).add(d);
-    if(x["출석"]!=="O")return;
     const r=T.fromRow(x),q=T.qt.pts[r.qt]||0,w=T.word.pts[r.word]||0;
-    k.att++;k.qt+=q;if(q)k.qtw++;k.word+=w;if(w)k.wdw++;if(r.memory)k.mem++;k.tal+=T.week(r,d)});
+    if(r.present)k.att++;k.qt+=q;if(q)k.qtw++;k.word+=w;if(w)k.wdw++;if(r.memory)k.mem++;k.tal+=T.week(r,d)});
   const last={};rows.forEach(x=>{last[x["학생ID"]]=x});
   friends.forEach(f=>{if(!f.bringerId)return;const b=last[f.bringerId]||base(f.bringerId);
     const mk=()=>get(f.bringerId,b["반"]||b.cls||"",b["이름"]||b.name||f.bringer,b["구분"]||b.kind||"");

@@ -124,6 +124,9 @@ h1,h2{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
 .tal b{font-family:Jua,sans-serif;font-weight:400;font-size:22px;line-height:1;color:var(--coin);white-space:nowrap}
 .tal b.z{color:var(--soft);opacity:.6}
 .tal small{font-size:12px;color:var(--soft);white-space:nowrap}
+.only{flex:none;align-self:center;min-height:44px;padding:4px 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:13px;line-height:1.25;color:var(--soft)}
+.kid.act{border:2px dashed var(--coin)}
+.kid.act .att .st{color:var(--coin);font-weight:700}
 .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;padding:8px}
 .lv{min-height:54px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);font-size:12px;color:var(--soft);line-height:1.2;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 .lv b{font-size:15px;color:var(--ink);font-weight:700;white-space:nowrap}
@@ -205,7 +208,7 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const isAway=k=>k.kind==="장기 결석"||k.kind==="해외 거주";
 const classes=R.classes,suns=R.sundays;
-let ci=0,si=0,st={},hist=[],dirty=false,busy=false,seq=0,leaveKey=null,leaveT=null;
+let ci=0,si=0,st={},opened=new Set(),canAct=A.demo||ls.get("att.v")>=6,hist=[],dirty=false,busy=false,seq=0,leaveKey=null,leaveT=null;
 let code=ls.get("att.code")||"";
 
 /* 기본 주일: 오늘이 주일이면 오늘, 평일이면 바로 지난 주일 (늦게 입력하는 경우 대비).
@@ -223,7 +226,9 @@ function allKids(){const ids=new Set(R.students.map(s=>s.id));
 const kidsOf=c=>allKids().filter(s=>s.cls===c.id).sort((a,b)=>(a.kind==="새친구")-(b.kind==="새친구")||a.name.localeCompare(b.name,"ko"));
 const S=id=>st[id]||(st[id]={present:false,qt:0,word:0,memory:false});
 const norm=k=>({present:!!k.present,qt:k.qt===true?2:(k.qt|0),word:k.word|0,memory:!!k.memory});
-function blank(){st={};kidsOf(classes[ci]).forEach(k=>S(k.id))}
+/* 결석했지만 QT·말씀·암송을 한 아이: 출석 달란트 없이 활동 달란트만 */
+const did=s=>!!(s.qt||s.word||s.memory);
+function blank(){st={};opened.clear();kidsOf(classes[ci]).forEach(k=>S(k.id))}
 
 /* 달란트 */
 const sun=()=>suns[si];
@@ -240,15 +245,16 @@ function renderSun(){const s=sun();$("sunName").textContent=s.label;
   $("prevSun").disabled=si<=0;$("nextSun").disabled=si>=suns.length-1}
 
 const sprout='<svg viewBox="0 0 48 48" aria-hidden="true"><path class="sp" d="M24 22c-2-7-9-10-16-9 1 7 7 11 16 9z"/><path class="sp" d="M24 18c2-7 9-10 16-9-1 7-7 11-16 9z"/><rect class="sp" x="22.5" y="16" width="3" height="16" rx="1.5"/><path class="pot" d="M12 30h24l-3 14H15z"/></svg>';
-function row(k){const s=S(k.id),on=s.present,w=weekPts(k.id),tot=totalPts(k.id),br=T.bringFor(k.id,friendList(),sun().date);
-  let h='<div class="kid'+(on?" on":"")+'" data-id="'+esc(k.id)+'"><div class="top2"><button class="att" data-a="present" aria-pressed="'+on+'">'+sprout+'<span><span class="nm">'+esc(k.name)+(k.kind==="새친구"?'<span class="tag">새친구</span>':"")+'</span><span class="st">'+(on?"출석 +"+(EV()?EV().attend:T.attend):"결석 · 눌러서 출석")+'</span></span></button>'+
+function row(k){const s=S(k.id),on=s.present,act=!on&&!EV()&&(did(s)||(canAct&&opened.has(k.id))),w=weekPts(k.id),tot=totalPts(k.id),br=T.bringFor(k.id,friendList(),sun().date);
+  let h='<div class="kid'+(on?" on":act?" act":"")+'" data-id="'+esc(k.id)+'"><div class="top2"><button class="att" data-a="present" aria-pressed="'+on+'">'+sprout+'<span><span class="nm">'+esc(k.name)+(k.kind==="새친구"?'<span class="tag">새친구</span>':"")+'</span><span class="st">'+(on?"출석 +"+(EV()?EV().attend:T.attend):act?"결석 · 활동만 반영":"결석 · 눌러서 출석")+'</span></span></button>'+
+    (on||act||EV()||!canAct?"":'<button class="only" data-a="open" aria-label="'+esc(k.name)+' 결석, QT·말씀·암송만 입력">QT·말씀만</button>')+
     '<div class="tal"><b class="'+(w?"":"z")+'">+'+w+'</b><small>누적 '+tot+'</small></div></div>';
-  if(on){
+  if(on||act){
     h+='<div class="acts">'+(EV()?"":
       '<button class="lv qt'+(s.qt?" v":"")+'" data-a="qt" aria-label="'+esc(k.name)+' QT">QT<b>'+(T.qt.labels[s.qt]||"0일")+'</b>'+(s.qt?'<i>+'+T.qt.pts[s.qt]+'</i>':"")+'</button>'+
       '<button class="lv wd'+(s.word?" v":"")+'" data-a="word" aria-label="'+esc(k.name)+' 말씀읽기">말씀<b>'+(T.word.labels[s.word]||"0장")+'</b>'+(s.word?'<i>+'+T.word.pts[s.word]+'</i>':"")+'</button>'+
       (sun().memory?'<button class="lv mem'+(s.memory?" v":"")+'" data-a="memory" aria-pressed="'+s.memory+'" aria-label="'+esc(k.name)+' 암송">암송<b>'+(s.memory?"통과":"—")+'</b>'+(s.memory?'<i>+'+T.memory+'</i>':"")+'</button>':""))+
-      '<button class="lv ev'+(br.brought?" v":"")+'" data-a="bring" aria-label="'+esc(k.name)+'이 데려온 새친구 등록">전도<b>'+(br.brought?br.brought+"명":"＋")+'</b>'+(br.brought?'<i>+'+br.pts+'</i>':"")+'</button>'+
+      (act?"":'<button class="lv ev'+(br.brought?" v":"")+'" data-a="bring" aria-label="'+esc(k.name)+'이 데려온 새친구 등록">전도<b>'+(br.brought?br.brought+"명":"＋")+'</b>'+(br.brought?'<i>+'+br.pts+'</i>':"")+'</button>')+
     '</div>'}
   return h+'</div>'}
 function render(){
@@ -289,6 +295,7 @@ async function loadRec(){
   try{
     const r=await A.load(code,s.date,c.id);if(my!==seq)return;
     if(!r||!r.ok){if(r&&r.error==="code"){needCode();msg("교사 코드가 맞지 않습니다. 다시 넣어 주세요.",true);return}throw new Error(r&&r.error||"load")}
+    canAct=A.demo||r.version>=6;ls.set("att.v",String(r.version||0));   // 시트 쪽이 옛 버전이면 결석 활동 버튼을 숨김
     if(Array.isArray(r.friends))setFriends(r.friends);
     if(Array.isArray(r.classRows)){hist=r.classRows;ls.set("att.hist."+c.id,JSON.stringify(hist))}
     blank();
@@ -307,8 +314,10 @@ $("prevSun").onclick=()=>mv(-1);$("nextSun").onclick=()=>mv(1);
 function mv(d){if(busy||!guard("s"+d))return;si=Math.max(0,Math.min(suns.length-1,si+d));loadRec()}
 function onList(e){const b=e.target.closest("button[data-a]");if(!b)return;const id=b.closest(".kid").dataset.id,s=S(id),a=b.dataset.a;
   if(a==="bring"){openNf(id);return}
-  if(a==="present"){s.present=!s.present;if(!s.present){s.qt=0;s.word=0;s.memory=false}}
-  else if(a==="qt"||a==="word")s[a]=(s[a]+1)%4;
+  if(a==="open"){opened.add(id);render();return}
+  if(a==="present"){s.present=!s.present;if(!s.present){s.qt=0;s.word=0;s.memory=false;opened.delete(id)}}
+  else if(!s.present)opened.add(id);   // 0으로 돌려도 카드가 닫히지 않게
+  if(a==="qt"||a==="word")s[a]=(s[a]+1)%4;
   else if(a==="memory")s.memory=!s.memory;
   render();touch()}
 $("list").addEventListener("click",onList);$("away").addEventListener("click",onList);
@@ -319,7 +328,7 @@ $("whoIn").addEventListener("change",()=>{const w=ls.json("att.who",{});w[classe
 $("saveBtn").onclick=async()=>{
   if(busy)return;const c=classes[ci],s=sun();
   const p={date:s.date,label:s.label,cls:c.id,teacher:c.teacher,who:$("whoIn").value.trim(),memo:$("memo").value.trim(),
-    kids:kidsOf(c).map(k=>{const x=S(k.id);return {id:k.id,name:k.name,kind:k.kind,present:x.present,qt:x.present?x.qt:0,word:x.present?x.word:0,memory:x.present&&s.memory&&x.memory&&!EV(),talent:T.week(x,s.date)}})};
+    kids:kidsOf(c).map(k=>{const x=S(k.id);return {id:k.id,name:k.name,kind:k.kind,present:x.present,qt:EV()?0:x.qt,word:EV()?0:x.word,memory:!!(s.memory&&x.memory&&!EV()),talent:T.week(x,s.date)}})};
   busy=true;setState("저장하는 중…",true);
   try{const r=await A.save(Object.assign({},p,{code}));busy=false;
     if(r&&r.ok){const pd=pendingAll();delete pd[s.date+"|"+c.id];setPending(pd);dirty=false;showPending();

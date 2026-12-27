@@ -25,13 +25,13 @@ const NEW_HEAD = ['등록시각', '학생ID', '이름', '반', '첫 주일', '�
 function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
-    if (p.action === 'ping') return out({ ok: true, version: 5 });
+    if (p.action === 'ping') return out({ ok: true, version: 6 });
     if (p.action === 'load') {
       if (!isTeacher(p.code)) return out({ ok: false, error: 'code' });
       const all = readAll(sheet(SHEET_REC, REC_HEAD));
       const classRows = all.filter(r => r['반'] === p.cls);          // 이 반의 모든 주일 (누적 달란트 계산용)
       const memo = readAll(sheet(SHEET_MEMO, MEMO_HEAD)).filter(r => r['주일'] === p.date && r['반'] === p.cls)[0];
-      return out({ ok: true, rows: classRows.filter(r => r['주일'] === p.date), classRows: classRows, memo: memo ? memo['메모'] : '', friends: friends(all) });
+      return out({ ok: true, version: 6, rows: classRows.filter(r => r['주일'] === p.date), classRows: classRows, memo: memo ? memo['메모'] : '', friends: friends(all) });
     }
     if (p.action === 'friends') {
       if (!isTeacher(p.code)) return out({ ok: false, error: 'code' });
@@ -65,8 +65,8 @@ function doPost(e) {
     replaceRows(sheet(SHEET_REC, REC_HEAD), d.date, d.cls, d.kids.map(k => [
       now, d.date, String(d.label || ''), d.cls, String(d.teacher || ''),
       String(k.id), String(k.name), String(k.kind || ''),
-      k.present ? 'O' : '', k.present ? lab(k.qt, QT) : '', k.present ? lab(k.word, WORD) : '',
-      k.present && k.memory ? 'O' : '', String(Number(k.talent) || 0), who
+      k.present ? 'O' : '', lab(k.qt, QT), lab(k.word, WORD),   // 결석해도 QT·말씀·암송은 기록
+      k.memory ? 'O' : '', String(Number(k.talent) || 0), who
     ]), 1, 3);
     replaceRows(sheet(SHEET_MEMO, MEMO_HEAD), d.date, d.cls,
       String(d.memo || '').trim() ? [[now, d.date, d.cls, String(d.memo).slice(0, 2000), who]] : [], 1, 2);
@@ -127,10 +127,11 @@ function rebuildMonthly() {
     const ev = EVENTS[r['주일']];
     if (ev) { if (r['출석'] === 'O') { k.ev++; k.tal += ev.attend; } return; }   // 행사 날은 출석 달란트만, 개근 계산에서 제외
     (sundays[ym + '|' + r['반']] = sundays[ym + '|' + r['반']] || {})[r['주일']] = 1;
-    if (r['출석'] !== 'O') return;
+    const came = r['출석'] === 'O';   // 결석해도 QT·말씀·암송 달란트는 줍니다
     const q = PT.qt[Math.max(0, QT_L.indexOf(r['QT']))] || 0, w = PT.word[Math.max(0, WORD_L.indexOf(r['말씀읽기']))] || 0;
-    k.att++; k.qt += q; k.word += w; if (r['암송'] === 'O') k.mem++;
-    k.tal += PT.attend + q + w + (r['암송'] === 'O' ? PT.memory : 0);
+    if (came) k.att++;
+    k.qt += q; k.word += w; if (r['암송'] === 'O') k.mem++;
+    k.tal += (came ? PT.attend : 0) + q + w + (r['암송'] === 'O' ? PT.memory : 0);
   });
   const who = {}; recs.forEach(r => { who[r['학생ID']] = r; });
   fr.forEach(f => {

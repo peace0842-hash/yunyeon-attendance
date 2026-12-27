@@ -19,9 +19,10 @@ window.TALENT.isEvent = function (date) { return !!window.TALENT.events[date]; }
 /* 한 주 기록 → 달란트 (전도 제외) */
 window.TALENT.week = function (k, date) {
   var T = window.TALENT;
-  if (!k || !k.present) return 0;
-  if (date && T.events[date]) return T.events[date].attend;
-  return T.attend + (T.qt.pts[k.qt | 0] || 0) + (T.word.pts[k.word | 0] || 0) + (k.memory ? T.memory : 0);
+  if (!k) return 0;
+  if (date && T.events[date]) return k.present ? T.events[date].attend : 0;
+  // 결석해도 QT·말씀·암송을 했으면 그 달란트는 줍니다 (출석 달란트만 빠짐)
+  return (k.present ? T.attend : 0) + (T.qt.pts[k.qt | 0] || 0) + (T.word.pts[k.word | 0] || 0) + (k.memory ? T.memory : 0);
 };
 /* 시트 한 줄 → 기록 */
 window.TALENT.fromRow = function (r) {
