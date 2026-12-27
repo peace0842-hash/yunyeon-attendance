@@ -114,7 +114,7 @@ h1,h2{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
 .att{flex:1;display:flex;align-items:center;gap:10px;min-height:62px;padding:8px 6px 8px 12px;border:0;background:none;text-align:left}
 .att svg{width:36px;height:36px;flex:none}
 .att .sp{fill:var(--line)}.att .pot{fill:color-mix(in srgb,var(--line) 60%,var(--soft))}
-.att .nm{font-family:Jua,sans-serif;font-size:20px;line-height:1.1;display:block}
+.att .nm{font-family:Jua,sans-serif;font-size:20px;line-height:1.1;display:block;word-break:keep-all}
 .att .st{font-size:12px;color:var(--soft)}
 .att .tag{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--sun);color:#3a2a00;margin-left:4px;vertical-align:2px;font-family:"Gowun Dodum",sans-serif}
 .kid.on .top2{background:var(--leaf2)}
@@ -125,6 +125,9 @@ h1,h2{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
 .tal b.z{color:var(--soft);opacity:.6}
 .tal small{font-size:12px;color:var(--soft);white-space:nowrap}
 .only{flex:none;align-self:center;min-height:44px;padding:4px 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:13px;line-height:1.25;color:var(--soft)}
+.onlys{flex:none;display:flex;gap:6px;align-self:center}
+.only.m{border-color:var(--sky);color:var(--sky);font-weight:700}
+@media(max-width:379px){.att{gap:6px;padding-left:8px}.att svg{width:26px;height:26px}.only{padding:4px 7px}.onlys{gap:4px}.tal{min-width:58px;padding-right:8px}}
 .kid.act{border:2px dashed var(--coin)}
 .kid.act .att .st{color:var(--coin);font-weight:700}
 .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;padding:8px}
@@ -246,8 +249,9 @@ function renderSun(){const s=sun();$("sunName").textContent=s.label;
 
 const sprout='<svg viewBox="0 0 48 48" aria-hidden="true"><path class="sp" d="M24 22c-2-7-9-10-16-9 1 7 7 11 16 9z"/><path class="sp" d="M24 18c2-7 9-10 16-9-1 7-7 11-16 9z"/><rect class="sp" x="22.5" y="16" width="3" height="16" rx="1.5"/><path class="pot" d="M12 30h24l-3 14H15z"/></svg>';
 function row(k){const s=S(k.id),on=s.present,act=!on&&!EV()&&(did(s)||(canAct&&opened.has(k.id))),w=weekPts(k.id),tot=totalPts(k.id),br=T.bringFor(k.id,friendList(),sun().date);
-  let h='<div class="kid'+(on?" on":act?" act":"")+'" data-id="'+esc(k.id)+'"><div class="top2"><button class="att" data-a="present" aria-pressed="'+on+'">'+sprout+'<span><span class="nm">'+esc(k.name)+(k.kind==="새친구"?'<span class="tag">새친구</span>':"")+'</span><span class="st">'+(on?"출석 +"+(EV()?EV().attend:T.attend):act?"결석 · 활동만 반영":"결석 · 눌러서 출석")+'</span></span></button>'+
-    (on||act||EV()||!canAct?"":'<button class="only" data-a="open" aria-label="'+esc(k.name)+' 결석, QT·말씀·암송만 입력">QT·말씀만</button>')+
+  let h='<div class="kid'+(on?" on":act?" act":"")+'" data-id="'+esc(k.id)+'"><div class="top2"><button class="att" data-a="present" aria-pressed="'+on+'">'+sprout+'<span><span class="nm">'+esc(k.name)+(k.kind==="새친구"?'<span class="tag">새친구</span>':"")+'</span><span class="st">'+(on?"출석 +"+(EV()?EV().attend:T.attend):act?"결석 · 활동만 반영":sun().memory&&canAct&&!EV()?"결석":"결석 · 눌러서 출석")+'</span></span></button>'+
+    (on||act||EV()||!canAct?"":'<div class="onlys">'+(sun().memory?'<button class="only m" data-a="memonly" aria-label="'+esc(k.name)+' 결석, 암송 통과">암송</button>':"")+
+      '<button class="only" data-a="open" aria-label="'+esc(k.name)+' 결석, QT·말씀만 입력">QT·말씀'+(sun().memory?"":"만")+'</button></div>')+
     '<div class="tal"><b class="'+(w?"":"z")+'">+'+w+'</b><small>누적 '+tot+'</small></div></div>';
   if(on||act){
     h+='<div class="acts">'+(EV()?"":
@@ -315,6 +319,7 @@ function mv(d){if(busy||!guard("s"+d))return;si=Math.max(0,Math.min(suns.length-
 function onList(e){const b=e.target.closest("button[data-a]");if(!b)return;const id=b.closest(".kid").dataset.id,s=S(id),a=b.dataset.a;
   if(a==="bring"){openNf(id);return}
   if(a==="open"){opened.add(id);render();return}
+  if(a==="memonly"){opened.add(id);s.memory=true;render();touch();return}
   if(a==="present"){s.present=!s.present;if(!s.present){s.qt=0;s.word=0;s.memory=false;opened.delete(id)}}
   else if(!s.present)opened.add(id);   // 0으로 돌려도 카드가 닫히지 않게
   if(a==="qt"||a==="word")s[a]=(s[a]+1)%4;

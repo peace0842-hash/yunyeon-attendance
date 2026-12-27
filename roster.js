@@ -384,12 +384,12 @@ window.ROSTER = {
   {
    "date": "2027-01-24",
    "label": "1월 4주 (1/24)",
-   "memory": true
+   "memory": false
   },
   {
    "date": "2027-01-31",
    "label": "1월 5주 (1/31)",
-   "memory": false
+   "memory": true
   },
   {
    "date": "2027-02-07",
@@ -475,12 +475,12 @@ window.ROSTER = {
   {
    "date": "2027-05-23",
    "label": "5월 4주 (5/23)",
-   "memory": true
+   "memory": false
   },
   {
    "date": "2027-05-30",
    "label": "5월 5주 (5/30)",
-   "memory": false
+   "memory": true
   },
   {
    "date": "2027-06-06",
@@ -540,12 +540,12 @@ window.ROSTER = {
   {
    "date": "2027-08-22",
    "label": "8월 4주 (8/22)",
-   "memory": true
+   "memory": false
   },
   {
    "date": "2027-08-29",
    "label": "8월 5주 (8/29)",
-   "memory": false
+   "memory": true
   },
   {
    "date": "2027-09-05",
@@ -585,12 +585,12 @@ window.ROSTER = {
   {
    "date": "2027-10-24",
    "label": "10월 4주 (10/24)",
-   "memory": true
+   "memory": false
   },
   {
    "date": "2027-10-31",
    "label": "10월 5주 (10/31)",
-   "memory": false
+   "memory": true
   },
   {
    "date": "2027-11-07",
