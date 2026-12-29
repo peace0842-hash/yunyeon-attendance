@@ -15,8 +15,8 @@
    COLOUR leaf green dominant, cream-white ground, sunshine accent; night forest
    TYPE Jua display + Gowun Dodum text
    LAYOUT phone-first single column: sunday bar, class chips, tally, sprout rows, memo, sticky save bar */
-:root{color-scheme:light dark;--bg:light-dark(#fbfaf3,#0f1a13);--card:light-dark(#fff,#16261b);--ink:light-dark(#1d2a20,#e8f1e9);--soft:light-dark(#5d6b60,#a3b5a7);--line:light-dark(#dfe6d8,#2a3d2f);--leaf:light-dark(#2f8f4e,#5cc27c);--leaf2:light-dark(#e3f3e6,#1f3a27);--sun:#f6b93b;--sun2:light-dark(#fff1cf,#3b3115);--sky:light-dark(#2f6fb3,#7fb4ef);--sky2:light-dark(#e2eefb,#1a2c40);--plum:light-dark(#7a4fb0,#c3a3f0);--plum2:light-dark(#f1e9fb,#2c2140);--coin:light-dark(#b07800,#f6c453);--warn:light-dark(#b3412e,#ff8a74)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:#fbfaf3;--card:#fff;--ink:#1d2a20;--soft:#5d6b60;--line:#dfe6d8;--leaf:#2f8f4e;--leaf2:#e3f3e6;--sun:#f6b93b;--sun2:#fff1cf;--sky:#2f6fb3;--sky2:#e2eefb;--plum:#7a4fb0;--plum2:#f1e9fb;--coin:#b07800;--warn:#b3412e}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a13;--card:#16261b;--ink:#e8f1e9;--soft:#a3b5a7;--line:#2a3d2f;--leaf:#5cc27c;--leaf2:#1f3a27;--sun2:#3b3115;--sky:#7fb4ef;--sky2:#1a2c40;--plum:#c3a3f0;--plum2:#2c2140;--coin:#f6c453;--warn:#ff8a74}}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip;padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
@@ -139,6 +139,7 @@ h1,h2{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
 .lv.mem.v{background:var(--sky2);border-color:var(--sky)}
 .lv.ev{border-style:dashed}
 .lv.ev.v{background:var(--leaf2);border-color:var(--leaf);border-style:solid}
+#board.wait .quick,#board.wait .list,#board.wait .memo{opacity:.45;pointer-events:none}
 .quick{display:flex;gap:8px;margin:14px 0 10px;flex-wrap:wrap}
 .quick button{min-height:40px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:14px}
 .quick .add{background:var(--sun2);border-color:var(--sun);font-weight:700;color:var(--ink)}
@@ -211,7 +212,7 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const isAway=k=>k.kind==="장기 결석"||k.kind==="해외 거주";
 const classes=R.classes,suns=R.sundays;
-let ci=0,si=0,st={},opened=new Set(),canAct=A.demo||ls.get("att.v")>=6,hist=[],dirty=false,busy=false,seq=0,leaveKey=null,leaveT=null;
+let ci=0,si=0,st={},opened=new Set(),canAct=A.demo||ls.get("att.v")>=6,hist=[],dirty=false,busy=false,loading=false,seq=0,leaveKey=null,leaveT=null;
 let code=ls.get("att.code")||"";
 
 /* 기본 주일: 오늘이 주일이면 오늘, 평일이면 바로 지난 주일 (늦게 입력하는 경우 대비).
@@ -295,9 +296,9 @@ async function loadRec(){
   hist=ls.json("att.hist."+c.id,[]);blank();dirty=false;$("memo").value="";
   const w=ls.json("att.who",{});$("whoIn").value=w[c.id]||c.teacher||"";
   if(!A.demo&&!code){needCode();return}
-  $("board").hidden=false;render();setState("기록 확인 중…",true);
+  $("board").hidden=false;render();setState("기록 확인 중… 잠시만 기다려 주세요.",true);wait(true);
   try{
-    const r=await A.load(code,s.date,c.id);if(my!==seq)return;
+    const r=await Promise.race([A.load(code,s.date,c.id),new Promise((_,no)=>setTimeout(()=>no(new Error("timeout")),12000))]);if(my!==seq)return;
     if(!r||!r.ok){if(r&&r.error==="code"){needCode();msg("교사 코드가 맞지 않습니다. 다시 넣어 주세요.",true);return}throw new Error(r&&r.error||"load")}
     canAct=A.demo||r.version>=6;ls.set("att.v",String(r.version||0));   // 시트 쪽이 옛 버전이면 결석 활동 버튼을 숨김
     if(Array.isArray(r.friends))setFriends(r.friends);
@@ -309,14 +310,17 @@ async function loadRec(){
       const at=r.rows[0]["저장시각"]||"";setState("<b>저장된 기록</b>"+(at?" · "+esc(at):"")+"<br>고치면 다시 저장하세요.",false)}
     else{render();setState("아직 기록이 없습니다. 출석한 아이 이름을 눌러 주세요.",false)}
   }catch(e){if(my!==seq)return;render();setState("기록을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. 그래도 체크하고 저장하면 휴대폰에 보관했다가 다시 보냅니다.",false)}
+  finally{if(my===seq)wait(false)}
 }
+/* 저장된 기록을 불러오는 동안에는 누르지 못하게 함 (먼저 누른 것이 불러온 기록에 덮여 사라지지 않도록) */
+function wait(on){loading=on;$("board").classList.toggle("wait",on)}
 
 function guard(key){if(!dirty)return true;if(leaveKey===key){leaveKey=null;return true}leaveKey=key;clearTimeout(leaveT);leaveT=setTimeout(()=>leaveKey=null,5000);
   setState("<b>저장하지 않은 내용</b>이 있습니다. 같은 버튼을 한 번 더 누르면 저장하지 않고 이동합니다.",false);return false}
 $("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||busy)return;const i=+b.dataset.i;if(i===ci||!guard("c"+i))return;ci=i;ls.set("att.class",classes[ci].id);loadRec()});
 $("prevSun").onclick=()=>mv(-1);$("nextSun").onclick=()=>mv(1);
 function mv(d){if(busy||!guard("s"+d))return;si=Math.max(0,Math.min(suns.length-1,si+d));loadRec()}
-function onList(e){const b=e.target.closest("button[data-a]");if(!b)return;const id=b.closest(".kid").dataset.id,s=S(id),a=b.dataset.a;
+function onList(e){const b=e.target.closest("button[data-a]");if(!b||loading)return;const id=b.closest(".kid").dataset.id,s=S(id),a=b.dataset.a;
   if(a==="bring"){openNf(id);return}
   if(a==="open"){opened.add(id);render();return}
   if(a==="memonly"){opened.add(id);s.memory=true;render();touch();return}
@@ -326,12 +330,12 @@ function onList(e){const b=e.target.closest("button[data-a]");if(!b)return;const
   else if(a==="memory")s.memory=!s.memory;
   render();touch()}
 $("list").addEventListener("click",onList);$("away").addEventListener("click",onList);
-$("allIn").onclick=()=>{kidsOf(classes[ci]).filter(k=>!isAway(k)).forEach(k=>S(k.id).present=true);render();touch()};
+$("allIn").onclick=()=>{if(loading)return;kidsOf(classes[ci]).filter(k=>!isAway(k)).forEach(k=>S(k.id).present=true);render();touch()};
 $("memo").addEventListener("input",touch);
 $("whoIn").addEventListener("change",()=>{const w=ls.json("att.who",{});w[classes[ci].id]=$("whoIn").value.trim();ls.set("att.who",JSON.stringify(w))});
 
 $("saveBtn").onclick=async()=>{
-  if(busy)return;const c=classes[ci],s=sun();
+  if(busy||loading)return;const c=classes[ci],s=sun();
   const p={date:s.date,label:s.label,cls:c.id,teacher:c.teacher,who:$("whoIn").value.trim(),memo:$("memo").value.trim(),
     kids:kidsOf(c).map(k=>{const x=S(k.id);return {id:k.id,name:k.name,kind:k.kind,present:x.present,qt:EV()?0:x.qt,word:EV()?0:x.word,memory:!!(s.memory&&x.memory&&!EV()),talent:T.week(x,s.date)}})};
   busy=true;setState("저장하는 중…",true);
