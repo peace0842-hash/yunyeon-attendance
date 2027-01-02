@@ -307,7 +307,7 @@ window.ROSTER = {
   {
    "id": "7c6de73e",
    "name": "신지아",
-   "cls": "3-3",
+   "cls": "3-4",
    "kind": "재적"
   },
   {
@@ -349,7 +349,7 @@ window.ROSTER = {
   {
    "id": "ffbce1e1",
    "name": "문지인",
-   "cls": "3-4",
+   "cls": "3-3",
    "kind": "재적"
   },
   {
